@@ -15,8 +15,8 @@ world-context, world-scoped validation and mail callbacks.
 
 1. Set the client-facing public URL to the HTTP Transport
    address and the resource download URL to the HTTP resource origin. Set
-   resource version 28010. Serve only `/reslist_28010.list` from port 8100.
-   Return 404 for the old filename without redirects or rewrites.
+   resource version 28010. Serve `/reslist_28010.list` and `/reslist_1634804.list` from port 8100.
+   Both return the empty 28010 manifest without redirects or rewrites.
    Restrict gateway mappings to the intended
    content paths, including `/resources/village/` and `/resources/events/v2/`.
 2. Supply the existing reference data in `.local/reference`. Replace the

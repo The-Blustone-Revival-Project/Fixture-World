@@ -27,7 +27,7 @@ func TestManifestEvidence(t *testing.T) {
 		{"GET", "/reslist_28010.list", "", 200, "reslist_28010.list"},
 		{"GET", "/reslist_28010.list", "bytes=6-", 206, "reslist_28010.list"},
 		{"GET", "/reslist_28010.list", "bytes=99-", 416, "reslist_28010.list"},
-		{"HEAD", "/reslist_1634804.list", "", 404, "reslist_1634804.list"},
+		{"HEAD", "/reslist_1634804.list", "", 200, "reslist_1634804.list"},
 		{"GET", "/reslist_98765.list", "", 404, "reslist_98765.list"},
 		{"GET", "/reslist_98765.list", "", 404, "reslist_98765.list"},
 		{"POST", "/private/alpha.LIST", "sensitive", 404, "alpha.LIST"},

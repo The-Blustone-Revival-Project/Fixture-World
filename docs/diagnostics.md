@@ -10,8 +10,9 @@ estimate start time. The IDs do not identify players or link separate attempts.
 Keep port 8100 behind the content gateway. Forward **all** matching paths to
 that listener with caching, negative caching, redirects and rewrites disabled.
 The lab Caddyfile does this for reslist prefixes, .list, .manifest and .pkg
-suffixes, including case variants and nested names. Only the exact root
-/reslist_28010.list serves the ten-byte header. The legacy version stays 404.
+suffixes, including case variants and nested names. Both root paths
+/reslist_28010.list and /reslist_1634804.list serve the same ten-byte 28010 header.
+Keep the requested filename in logs. Other manifest paths return 404.
 
 A manifest event gives the filename, revision when numeric, known flag, root
 flag, method, range, HTTP status, body bytes written, elapsed time and completion

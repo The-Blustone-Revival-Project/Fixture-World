@@ -28,7 +28,9 @@ assert result['ret_data']['pv_url']=='http://10.0.2.2:18180'
 assert any(x['srv_id']==4 for x in result['ret_data']['app_srv_list'])
 with urllib.request.urlopen('http://127.0.0.1:18180/reslist_28010.list', timeout=10) as r:
     assert r.status == 200 and r.read() == b'28010\n0\n0\n'
-retired = ['reslist_1634804.list', 'reslist_2000001.list', 'UI_TUTO_28010.pkg']
+with urllib.request.urlopen('http://127.0.0.1:18180/reslist_1634804.list', timeout=10) as r:
+    assert r.status == 200 and r.read() == b'28010\n0\n0\n'
+retired = ['reslist_2000001.list', 'UI_TUTO_28010.pkg']
 retired.extend(name + '_1634804.pkg' for name in ('CUT_T1', 'CUT_T2', 'UI_TUTO', 'VOICE_TUTO'))
 for name in retired:
     try:

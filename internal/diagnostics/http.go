@@ -111,7 +111,7 @@ func classify(r *http.Request) *event {
 		} else if !byteRange.MatchString(span) {
 			span = "other"
 		}
-		e.fields = []any{"known", p == "/"+content.ManifestName, "file", file, "revision", revision, "path_key", fmt.Sprintf("%x", sum[:12]), "root", p == "/"+name, "range", span}
+		e.fields = []any{"known", content.KnownManifest(p), "file", file, "revision", revision, "path_key", fmt.Sprintf("%x", sum[:12]), "root", p == "/"+name, "range", span}
 	case strings.HasSuffix(lower, ".pkg"):
 		e.kind = "package"
 		e.route = "package"
@@ -166,7 +166,7 @@ func Observe(log *slog.Logger, listener string, next http.Handler) http.Handler 
 		}()
 		// Reject unknown downloads here, before the lab game catch-all can
 		// treat one as an API call. The sole valid filename remains mux-owned.
-		if listener == "http" && (e.kind == "package" || e.kind == "manifest" && r.URL.Path != "/"+content.ManifestName) {
+		if listener == "http" && (e.kind == "package" || e.kind == "manifest" && !content.KnownManifest(r.URL.Path)) {
 			http.NotFound(out, r)
 		} else {
 			next.ServeHTTP(out, r.WithContext(context.WithValue(r.Context(), key{}, e)))

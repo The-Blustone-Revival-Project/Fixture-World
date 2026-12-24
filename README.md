@@ -45,7 +45,7 @@ credentials with Platform-V and applies each mutation to a private copy
 of the save. Inventory and progression checks run before commit. A failed
 operation rolls back the entire mutation.
 
-The initial resource experiment serves only `/reslist_28010.list`. Other
+Both `/reslist_28010.list` and `/reslist_1634804.list` serve build 28010 with zero packages. Other
 manifest names return 404. The diagnostic log records each attempt that
 reaches World, including retries.
 
