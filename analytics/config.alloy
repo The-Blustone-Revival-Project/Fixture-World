@@ -1,0 +1,48 @@
+// Only explicitly labelled containers in this Compose project are collected.
+discovery.docker "fixture_world" {
+  host = "unix:///var/run/docker.sock"
+  refresh_interval = "5s"
+}
+discovery.relabel "fixture_world" {
+  targets = discovery.docker.fixture_world.targets
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex = sys.env("WORLD_COMPOSE_PROJECT")
+    action = "keep"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_observability_collect"]
+    regex = "true"
+    action = "keep"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    action = "keep"
+    regex = "fixture-world"
+  }
+  rule {
+    target_label = "service_name"
+    replacement = "fixture-world"
+  }
+  rule {
+    source_labels = ["__meta_docker_container_name"]
+    regex = "/(.*)"
+    replacement = "$1"
+    target_label = "instance"
+  }
+  rule {
+    target_label = "job"
+    replacement = "blustone-fixture-world"
+  }
+}
+loki.source.docker "fixture_world" {
+  host = "unix:///var/run/docker.sock"
+  targets = discovery.relabel.fixture_world.output
+  refresh_interval = "5s"
+  forward_to = [loki.write.local.receiver]
+}
+loki.write "local" {
+  endpoint {
+    url = sys.env("LOKI_PUSH_URL")
+  }
+}

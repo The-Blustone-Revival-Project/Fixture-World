@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# One HTTP entry: API traffic to Transport; static client content to the world.
+{
+    admin off
+    persist_config off
+    auto_https off
+    log {
+        exclude http.log.error
+    }
+}
+:8080 {
+    header {
+        -Server
+        Referrer-Policy no-referrer
+        X-Content-Type-Options nosniff
+    }
+    @content path /profiles/* /resources/* /maintenance
+    # Pass misses through for diagnostics. Never redirect to a working build.
+    @downloads path_regexp downloads (?i)(^|/)(reslist[^/]*|[^/]+[.](list|manifest|pkg))/?$
+    # Instrumented client diagnostics are discarded. No collector or body logs.
+    handle /lab/drop* {
+        respond 204
+    }
+    handle @content {
+        reverse_proxy fixture-world:8100
+    }
+    handle @downloads {
+        reverse_proxy fixture-world:8100
+    }
+    handle {
+        reverse_proxy transport:8080
+    }
+}

@@ -1,0 +1,482 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"blustone-platformv/internal/httpapi"
+	"blustone-platformv/internal/player"
+	"blustone-platformv/internal/storage"
+)
+
+var socialPaths = []string{
+	"Block", "Unblock", "BlockList", "FriendRequest", "FriendReqCancel", "FriendReqReject", "FriendReqAccept", "Unfriend",
+	"GetList", "GetFriendReceivedCount", "GetSuggestedFriendList", "FriendSearch", "GetLikeCnt", "ToggleLike",
+	"GetRecommendInfo", "RequestRecommend", "GetTargetUserInfo", "GetTargetUserInfoWithAI",
+	"GetRecommendRewardRefList", "SendFriendInviteMsg",
+}
+
+type person struct {
+	ID             uint32
+	Name           string
+	FriendID       uint32
+	Kind           int
+	Liked, Blocked bool
+	LastInvite     int64
+}
+type fixtureContacts struct {
+	Version     int
+	Owner       uint32
+	Opened      int64
+	NextID      uint32
+	Recommended uint32
+	People      []person
+}
+
+var friendLock sync.Mutex
+
+// Only the private game listener can request accepted IDs or a mail receipt. Run the
+// existing validator first, including its certificate, scope and OTP checks.
+// Never read contacts from a PVID supplied directly by a client.
+func withFixtureState(store *storage.SQLite, validator http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mail := r.Header.Get("X-Fixture-Mail") == "welcome"
+		offer := r.Header.Get("X-Fixture-Offer")
+		if !mail && offer == "" && r.Header.Get("X-Fixture-Contacts") != "accepted" {
+			validator.ServeHTTP(w, r)
+			return
+		}
+		rec := httptest.NewRecorder()
+		validator.ServeHTTP(rec, r)
+		for key, values := range rec.Header() {
+			w.Header()[key] = values
+		}
+		if rec.Code != http.StatusOK {
+			w.WriteHeader(rec.Code)
+			_, _ = w.Write(rec.Body.Bytes())
+			return
+		}
+		w.Header().Del("Content-Length")
+		w.Header().Set("Cache-Control", "no-store")
+		var owner player.ValidationResult
+		if json.Unmarshal(rec.Body.Bytes(), &owner) != nil || !owner.Valid || owner.PVID == 0 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		ids := []uint32{}
+		ctx := r.Context()
+		if offer != "" {
+			var view *offerView
+			err := updateOffers(store, r, func(book *offerBook) error {
+				var err error
+				view, err = book.view(owner.PVID, offer)
+				return err
+			})
+			if err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(struct {
+				player.ValidationResult
+				Offer *offerView `json:"offer"`
+			}{owner, view})
+			return
+		}
+		if mail {
+			claimed, err := welcomeClaim(store, r, owner.PVID)
+			if err != nil {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(struct {
+				player.ValidationResult
+				Claimed bool `json:"welcome_fuel_claimed"`
+			}{owner, claimed})
+			return
+		}
+		key := "fixture.contacts.v1." + strconv.FormatUint(uint64(owner.PVID), 10)
+		friendLock.Lock()
+		err := store.Transaction(ctx, func(tx *sql.Tx) error {
+			raw, err := store.ReadDocument(ctx, tx, key)
+			if err != nil || raw == nil {
+				return err
+			}
+			var g fixtureContacts
+			if json.Unmarshal(raw, &g) != nil || g.Version != 1 || g.Owner != owner.PVID || g.NextID < 100 {
+				return errors.New("invalid fixture contacts")
+			}
+			ids = g.accepted()
+			return nil
+		})
+		friendLock.Unlock()
+		if err != nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(struct {
+			player.ValidationResult
+			Friends []uint32 `json:"accepted_ids"`
+		}{owner, ids})
+	})
+}
+
+func (g fixtureContacts) accepted() []uint32 {
+	ids := []uint32{}
+	for _, p := range g.People {
+		if p.Kind == 1 && !p.Blocked && p.ID != g.Owner {
+			ids = append(ids, p.ID)
+		}
+	}
+	return ids
+}
+
+type profile = map[string]any
+
+const profileURL = "http://10.0.2.2:18180/profiles/default-v1.png"
+
+func fixtureFriends(store *storage.SQLite, r *http.Request, who player.ValidationResult) (int, any) {
+	ctx := r.Context()
+	op := strings.TrimPrefix(r.URL.Path, "/relation/")
+	var view httpapi.FixtureView
+	if op == "RequestRecommend" {
+		var err error
+		view, err = httpapi.FixtureDisplay(ctx, who.PVID)
+		if err != nil {
+			return 6, nil
+		}
+	}
+	key := "fixture.contacts.v1." + strconv.FormatUint(uint64(who.PVID), 10)
+	var code int
+	var result any
+	friendLock.Lock()
+	defer friendLock.Unlock()
+	err := store.Transaction(ctx, func(tx *sql.Tx) error {
+		before, err := store.ReadDocument(ctx, tx, key)
+		if err != nil {
+			return err
+		}
+		g := fixtureContacts{Version: 1, Owner: who.PVID, NextID: 100}
+		if before != nil && (json.Unmarshal(before, &g) != nil || g.Version != 1 || g.Owner != who.PVID || g.NextID < 100) {
+			return errors.New("invalid contact list")
+		}
+		now := time.Now().Unix()
+		if op == "RequestRecommend" {
+			var created int64
+			if err := tx.QueryRowContext(ctx, "SELECT created_at FROM accounts WHERE pvid=?", who.PVID).Scan(&created); err != nil {
+				return err
+			}
+			code, result = g.recommend(r.PostForm.Get("target_nickname"), view.Area10, created, now)
+		} else {
+			code, result = g.run(op, r.PostForm, who.DisplayName, who.ProfileURL, now)
+		}
+		if code != 1 {
+			return nil
+		}
+		after, err := json.Marshal(g)
+		if err != nil || bytes.Equal(before, after) {
+			return err
+		}
+		return store.WriteDocument(ctx, tx, key, after)
+	})
+	if err != nil {
+		return 6, nil
+	}
+	return code, result
+}
+
+// Entering Manage Friends introduces two private simulated contacts. These
+// rows cannot enumerate or change another PV identity or their credentials.
+func (g *fixtureContacts) open(now int64) {
+	if g.Opened != 0 {
+		return
+	}
+	g.Opened = now
+	for i, name := range []string{"Aurora", "Birch"} {
+		id := uint32(i + 2)
+		if id == g.Owner {
+			id = 4
+		}
+		p := person{ID: id, Name: name}
+		if i == 1 {
+			p.FriendID = g.NextID
+			g.NextID++
+			p.Kind = 3
+		}
+		g.People = append(g.People, p)
+	}
+}
+func (g *fixtureContacts) lookup(id uint32) *person {
+	for i := range g.People {
+		if g.People[i].ID == id {
+			return &g.People[i]
+		}
+	}
+	return nil
+}
+func (p person) view(opened, now int64) profile {
+	// Synthetic profiles become visible when the local directory opens.
+	// Previews can predate Manage Friends. CPVRelation divides tick alone by 1000.
+	if opened == 0 {
+		opened = now
+	}
+	likes := 0
+	if p.Liked {
+		likes = 1
+	}
+	return profile{"friend_id": p.FriendID, "target_pvid": p.ID, "pvid": p.ID, "type": map[int]string{0: "candidate", 1: "friend", 3: "received", 4: "request"}[p.Kind],
+		"reg_utc": opened, "utc": now, "tick": now * 1000, "received_dtm": 0, "nick_name": p.Name, "nickname": p.Name, "country_code": "", "profile_url": profileURL, "profile_status": "", "like_cnt": likes, "is_like": likes}
+}
+func field(f url.Values, key string) uint32 {
+	n, e := strconv.ParseUint(f.Get(key), 10, 32)
+	if e != nil {
+		return 0
+	}
+	return uint32(n)
+}
+
+func (g *fixtureContacts) recommend(name string, cleared bool, created, now int64) (int, any) {
+	if !cleared || created <= 0 || now < created || now-created >= 14*86400 || g.Recommended != 0 {
+		return 2001, nil
+	}
+	for _, p := range g.People {
+		if p.ID != g.Owner && !p.Blocked && p.Name == name {
+			g.Recommended = p.ID
+			return 1, profile{"target_pvid": p.ID, "target_nickname": p.Name}
+		}
+	}
+	return 2001, nil
+}
+
+func (g *fixtureContacts) run(op string, f url.Values, name, avatar string, now int64) (int, any) {
+	rows := []profile{}
+	switch op {
+	case "GetRecommendRewardRefList":
+		if f.Get("platform") != "1" {
+			return 2, nil
+		}
+		// The UI shows these four thresholds. Reward icons are client
+		// content. This reference read cannot grant items or currency.
+		for i, threshold := range []int{1, 3, 6, 10} {
+			rows = append(rows, profile{"target_cnt": threshold, "qty": [4]int{30, 1, 10, 1}[i]})
+		}
+		return 1, rows
+	case "SendFriendInviteMsg":
+		if f.Get("platform") != "1" {
+			return 2, nil
+		}
+		// Local acknowledgement for one of this guest's simulated friends.
+		// Never send a message, change another account or grant a reward.
+		p := g.lookup(field(f, "target_pvid"))
+		if p == nil || p.Kind != 1 || p.Blocked || p.ID == g.Owner || p.LastInvite > 0 && p.LastInvite/86400 >= now/86400 {
+			return 2001, nil
+		}
+		p.LastInvite = now
+		return 1, profile{"target_pvid": p.ID, "utc": now}
+	case "GetRecommendInfo":
+		g.open(now)
+		var target any
+		if g.Recommended != 0 {
+			target = g.Recommended
+		}
+		return 1, profile{"recommend_info": profile{"target_pvid": target}, "recommender_cnt": 0}
+	case "GetTargetUserInfo", "GetTargetUserInfoWithAI":
+		var ids []uint32
+		if json.Unmarshal([]byte(f.Get("list")), &ids) != nil || len(ids) < 1 || len(ids) > 100 {
+			return 2, nil
+		}
+		seen := map[uint32]bool{}
+		for _, id := range ids {
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
+			switch id {
+			case g.Owner:
+				row := person{ID: id, Name: name}.view(g.Opened, now)
+				row["profile_url"] = avatar
+				rows = append(rows, row)
+			case officeID:
+				rows = append(rows, person{ID: id, Name: officeName}.view(g.Opened, now))
+			default:
+				// Reserved private Blitz portraits. Never resolve these
+				// display IDs through the accounts directory.
+				slotID := id
+				if id >= 810101 && id <= 810120 && id-100 == g.Owner {
+					slotID -= 100
+				}
+				if slotID >= 810001 && slotID <= 810020 {
+					rows = append(rows, person{ID: id, Name: fmt.Sprintf("Ranger%02d", slotID-810000)}.view(g.Opened, now))
+					continue
+				}
+				// Private Guild Bar candidates are portraits, not new accounts.
+				if id == 5 || id == 6 || id == 7 && (g.Owner == 5 || g.Owner == 6) {
+					slot := id
+					if slot == 7 {
+						slot = g.Owner
+					}
+					rows = append(rows, person{ID: id, Name: []string{"Cedar", "Flint"}[slot-5]}.view(g.Opened, now))
+					continue
+				}
+				if p := g.lookup(id); p != nil && !p.Blocked {
+					rows = append(rows, p.view(g.Opened, now))
+				} else if g.Opened == 0 {
+					// Guild leaders can be viewed before visiting Friends.
+					// A public portrait lookup must not create a pending request.
+					preview := fixtureContacts{Owner: g.Owner, NextID: 100}
+					preview.open(now)
+					if p := preview.lookup(id); p != nil {
+						rows = append(rows, person{ID: id, Name: p.Name}.view(g.Opened, now))
+					}
+				}
+			}
+		}
+		return 1, profile{"list": rows}
+	case "GetList", "GetFriendReceivedCount":
+		kind := field(f, "type")
+		if op == "GetFriendReceivedCount" {
+			kind = 3
+		}
+		if kind < 1 || kind > 4 {
+			return 2, nil
+		}
+		for _, p := range g.People {
+			if !p.Blocked && p.Kind == int(kind) {
+				rows = append(rows, p.view(g.Opened, now))
+			}
+		}
+		if op == "GetFriendReceivedCount" {
+			return 1, len(rows)
+		}
+		return 1, profile{"list": rows}
+	case "GetSuggestedFriendList", "FriendSearch":
+		start, e := strconv.ParseUint(f.Get("start"), 10, 32)
+		if e != nil {
+			return 2, nil
+		}
+		key := "length"
+		query := ""
+		if op == "FriendSearch" {
+			key = "end"
+			query = strings.ToLower(strings.TrimSpace(f.Get("target_nick_name")))
+			if query == "" || len(query) > 100 {
+				return 2, nil
+			}
+		}
+		count, e := strconv.ParseUint(f.Get(key), 10, 32)
+		if key == "end" {
+			if count < start {
+				return 2, nil
+			}
+			count -= start
+		}
+		if e != nil || count > 100 || start+count > 4294967295 {
+			return 2, nil
+		}
+		for _, p := range g.People {
+			if p.Kind == 0 && !p.Blocked && strings.Contains(strings.ToLower(p.Name), query) {
+				rows = append(rows, p.view(g.Opened, now))
+			}
+		}
+		rows = rows[min(start, uint64(len(rows))):min(start+count, uint64(len(rows)))]
+		return 1, profile{"start": start, "length": len(rows), "list": rows}
+	case "FriendRequest":
+		p := g.lookup(field(f, "target_pvid"))
+		if p == nil || p.Blocked || (p.Kind != 0 && p.Kind != 4) {
+			return 2001, nil
+		}
+		if p.Kind == 0 {
+			p.Kind = 4
+			p.FriendID = g.NextID
+			g.NextID++
+		}
+		return 1, profile{"friend_id": p.FriendID, "target_pvid": p.ID}
+	case "FriendReqAccept":
+		id := field(f, "target_friend_id")
+		for i, p := range g.People {
+			if p.FriendID == id && p.Kind == 3 && !p.Blocked {
+				g.People[i].Kind = 1
+				return 1, profile{"friend_id": id}
+			}
+		}
+		return 2001, nil
+	case "FriendReqCancel", "FriendReqReject", "Unfriend", "Block", "Unblock":
+		return g.change(op, f)
+	case "BlockList":
+		for _, p := range g.People {
+			if p.Blocked {
+				rows = append(rows, profile{"target_pvid": p.ID, "target_nickname": p.Name})
+			}
+		}
+		return 1, rows
+	case "GetLikeCnt", "ToggleLike":
+		id := field(f, "target_pvid")
+		if op == "GetLikeCnt" && (id == g.Owner || id == officeID) {
+			return 1, profile{"target_pvid": id, "cnt": 0}
+		}
+		p := g.lookup(id)
+		if p == nil || p.Blocked {
+			return 2001, nil
+		}
+		if op == "ToggleLike" {
+			p.Liked = !p.Liked
+		}
+		n := 0
+		if p.Liked {
+			n = 1
+		}
+		return 1, profile{"target_pvid": p.ID, "cnt": n, "is_like": n}
+	}
+	return 2, nil
+}
+
+func (g *fixtureContacts) change(op string, f url.Values) (int, any) {
+	kind, relation := map[string]int{"FriendReqCancel": 4, "FriendReqReject": 3, "Unfriend": 1}[op]
+	key := "target_list"
+	if relation {
+		key = "target_friend_id_list"
+	}
+	var ids []uint32
+	if json.Unmarshal([]byte(f.Get(key)), &ids) != nil || len(ids) == 0 || len(ids) > len(g.People) {
+		return 2001, nil
+	}
+	selected := []*person{}
+	seen := map[uint32]bool{}
+	for _, id := range ids {
+		if id == 0 || seen[id] {
+			return 2001, nil
+		}
+		seen[id] = true
+		for i, p := range g.People {
+			if (relation && p.Kind == kind && id == p.FriendID) || (!relation && id == p.ID && p.Blocked == (op == "Unblock")) {
+				selected = append(selected, &g.People[i])
+				break
+			}
+		}
+	}
+	if len(selected) != len(ids) {
+		return 2001, nil
+	}
+	rows := []profile{}
+	for _, p := range selected {
+		p.Kind, p.FriendID = 0, 0
+		if !relation {
+			p.Blocked, p.Liked = op == "Block", false
+			rows = append(rows, profile{"target_pvid": p.ID, "target_nickname": p.Name})
+		}
+	}
+	if relation {
+		return 1, profile{"friend_id_list": ids}
+	}
+	return 1, rows
+}

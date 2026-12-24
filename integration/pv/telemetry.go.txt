@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"blustone-platformv/internal/storage"
+)
+
+// A performance sample is input only. Retain no endpoint, address, device
+// identifier, durations or association between an account and a sample.
+var performanceRows atomic.Uint64
+
+func performanceBatch(raw string) (int, bool) {
+	if strings.TrimSpace(raw) == "null" {
+		return 0, true
+	}
+	var rows []map[string]any
+	if json.Unmarshal([]byte(raw), &rows) != nil || len(rows) == 0 || len(rows) > 256 {
+		return 0, false
+	}
+	for _, row := range rows {
+		if len(row) != 10 {
+			return 0, false
+		}
+		url, ok := row["url"].(string)
+		ip, valid := row["ip"].(string)
+		if !ok || !valid || len(url) == 0 || len(url) > 2048 || len(ip) > 128 {
+			return 0, false
+		}
+		switch row["net_type"] {
+		case "WIFI", "WWAN", "unknown":
+		default:
+			return 0, false
+		}
+		for _, key := range []string{"lookup", "connect", "cli_send", "srv_process", "cli_rcv", "end_utc", "m_bKeepAlive"} {
+			n, ok := row[key].(float64)
+			if !ok || n < 0 || n > 0x1p64 || math.Trunc(n) != n || key == "m_bKeepAlive" && n > 255 {
+				return 0, false
+			}
+		}
+	}
+	return len(rows), true
+}
+
+// The guide form contains no OTP. A receipt cannot authorize an account
+// mutation or a notification. Accept only non-deliverable synthetic tokens.
+// Keep anonymous, expiring deduplication tags in the private lab store.
+var fixtureTokenFormat = regexp.MustCompile(`^fixture-push-[a-f0-9]{32}$`)
+var pushReceiptLock sync.Mutex
+
+func fixturePushSink(store *storage.SQLite) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		send := func(code int, data any) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"result_code": code, "ret_data": data})
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		if r.Method != "POST" || r.URL.RawQuery != "" || r.ParseForm() != nil || len(r.PostForm) != 4 {
+			send(2, nil)
+			return
+		}
+		for _, v := range r.PostForm {
+			if len(v) != 1 {
+				send(2, nil)
+				return
+			}
+		}
+		f := r.PostForm
+		id, err := strconv.ParseUint(f.Get("pvid"), 10, 32)
+		if err != nil || id == 0 || f.Get("app_code") != "_SR" || f.Get("market") != "1" || !fixtureTokenFormat.MatchString(f.Get("push_token")) {
+			send(2, nil)
+			return
+		}
+		tag := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%d/%s", id, f.Get("push_token")))))
+		ctx := r.Context()
+		const key = "fixture.push-receipts.v1"
+		pushReceiptLock.Lock()
+		defer pushReceiptLock.Unlock()
+		duplicate := false
+		err = store.Transaction(ctx, func(tx *sql.Tx) error {
+			raw, e := store.ReadDocument(ctx, tx, key)
+			if e != nil {
+				return e
+			}
+			entries := map[string]int64{}
+			if raw != nil && (json.Unmarshal(raw, &entries) != nil || entries == nil) {
+				return errors.New("bad receipt data")
+			}
+			now := time.Now().Unix()
+			for k, end := range entries {
+				if end <= now {
+					delete(entries, k)
+				}
+			}
+			if entries[tag] > now {
+				duplicate = true
+				return nil
+			}
+			if len(entries) >= 4096 {
+				return errors.New("receipt store full")
+			}
+			entries[tag] = now + 86400
+			payload, e := json.Marshal(entries)
+			if e != nil {
+				return e
+			}
+			return store.WriteDocument(ctx, tx, key, payload)
+		})
+		if err != nil {
+			send(6, nil)
+			return
+		}
+		send(1, map[string]any{"duplicate": duplicate, "delivery_enabled": false})
+	}
+}

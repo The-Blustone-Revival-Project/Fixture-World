@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: bluestone-fixture-world
+x-runtime: &runtime
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  logging: {driver: local, options: {max-size: 5m, max-file: "2"}}
+services:
+  gateway:
+    <<: *runtime
+    image: caddy:2-alpine
+    ports: ["127.0.0.1:18180:8080"]
+    volumes:
+      - ./config/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on:
+      transport: {condition: service_healthy}
+      fixture-world: {condition: service_healthy}
+  fixture-world:
+    <<: *runtime
+    image: bluestone-fixture-world:local
+    build: .
+    ports: ["127.0.0.1:18185:8100"]
+    volumes:
+      - world-data:/data
+      - ./.local/reference:/reference:ro
+      - ../platformv/web/site/profiles:/profiles:ro
+      - ./.secrets/ca.crt:/certs/ca.crt:ro
+      - ./.secrets/world.crt:/certs/world.crt:ro
+      - ./.secrets/world.key:/certs/world.key:ro
+    healthcheck:
+      test: [CMD, /service, health]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  accounts:
+    <<: *runtime
+    depends_on:
+      fixture-world: {condition: service_healthy}
+    image: bluestone-fixture-pv:local
+    build:
+      context: ../platformv
+      dockerfile: ../bluestone-fixture-world/integration/pv/Dockerfile
+      additional_contexts:
+        fixture: ./integration/pv
+    environment:
+      LISTEN_ADDR: :8090
+      FIXTURE_VALIDATE_ADDR: :8091
+      SQLITE_PATH: /data/accounts.db
+      STORAGE_KEY_FILE: /certs/accounts-storage.key
+      TLS_CERT_FILE: /certs/accounts.crt
+      TLS_KEY_FILE: /certs/accounts.key
+      TLS_CLIENT_CA_FILE: /certs/ca.crt
+      SERVERS_FILE: /config/servers.json
+      DISCOVERY_FILE: /config/discovery.json
+      # Allows the public HTTP photo URL; supplied TLS files still enforce mTLS.
+      ALLOW_INSECURE_HTTP: "true"
+      DEFAULT_PROFILE_URL: http://10.0.2.2:18180/profiles/default-v1.png
+      OTP_TTL: 720h
+      DEVICE_ANALYTICS_ENABLED: "false"
+      LOG_LEVEL: info
+      LOG_SUMMARY_INTERVAL: 60s
+    volumes:
+      - accounts-data:/data
+      - type: volume
+        source: world-data
+        target: /display
+        read_only: true
+        volume:
+          nocopy: true
+          subpath: display
+      - ./config:/config:ro
+      - ./.secrets/accounts-storage.key:/certs/accounts-storage.key:ro
+      - ./.secrets/accounts.crt:/certs/accounts.crt:ro
+      - ./.secrets/accounts.key:/certs/accounts.key:ro
+      - ./.secrets/world-ca.crt:/certs/world-ca.crt:ro
+      - ./.secrets/ca.crt:/certs/ca.crt:ro
+  session-service:
+    <<: *runtime
+    image: bluestone-fixture-session:local
+    build: {context: ../blustone-transport, args: {COMMAND: session-service}}
+    environment:
+      LISTEN_ADDR: :8443
+      SQLITE_PATH: /data/sessions.db
+      STORAGE_KEY_FILE: /certs/storage.key
+      MTLS_CERT_FILE: /certs/session-service.crt
+      MTLS_KEY_FILE: /certs/session-service.key
+      MTLS_CA_FILE: /certs/ca.crt
+      IDENTITIES_FILE: /config/session-identities.json
+      HEALTH_URL: https://session-service:8443/readyz
+      HEALTH_CERT_FILE: /certs/healthcheck.crt
+      HEALTH_KEY_FILE: /certs/healthcheck.key
+      REPLAY_CACHE_DURABLE: "true"
+      RATE_LIMIT_ENABLED: "false"
+      SESSION_TTL: 24h
+    volumes:
+      - session-data:/data
+      - ./config/session-identities.json:/config/session-identities.json:ro
+      - ./.secrets/storage.key:/certs/storage.key:ro
+      - ./.secrets/session-service.crt:/certs/session-service.crt:ro
+      - ./.secrets/session-service.key:/certs/session-service.key:ro
+      - ./.secrets/ca.crt:/certs/ca.crt:ro
+      - ./.secrets/healthcheck.crt:/certs/healthcheck.crt:ro
+      - ./.secrets/healthcheck.key:/certs/healthcheck.key:ro
+    healthcheck:
+      test: [CMD, /service, health]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+  transport:
+    <<: *runtime
+    image: bluestone-fixture-transport:local
+    build: {context: ../blustone-transport, args: {COMMAND: adapter}}
+    environment:
+      LISTEN_ADDR: :8080
+      ROUTES_FILE: /config/routes.json
+      SESSION_URL: https://session-service:8443
+      MTLS_CERT_FILE: /certs/client.crt
+      MTLS_KEY_FILE: /certs/client.key
+      MTLS_CA_FILE: /certs/ca.crt
+    volumes:
+      - ./config/routes.json:/config/routes.json:ro
+      - ./.secrets/adapter-a.crt:/certs/client.crt:ro
+      - ./.secrets/adapter-a.key:/certs/client.key:ro
+      - ./.secrets/ca.crt:/certs/ca.crt:ro
+    depends_on:
+      session-service: {condition: service_healthy}
+      fixture-world: {condition: service_healthy}
+      accounts: {condition: service_started}
+    healthcheck:
+      test: [CMD, /service, health]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+volumes:
+  accounts-data: {}
+  session-data: {}
+  world-data: {}

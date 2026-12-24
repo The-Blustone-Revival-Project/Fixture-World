@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestFixtureVoucher(t *testing.T) {
+	b := offerBook{Version: 1, Rows: map[uint32]*voucher{}}
+	if _, err := b.view(0, "issue"); err == nil {
+		t.Fatal("no owner")
+	}
+	a, err := b.view(4, "issue")
+	if err != nil || a.Ready || a.Receipt == "" {
+		t.Fatal("issue")
+	}
+	retry, _ := b.view(4, "issue")
+	other, _ := b.view(5, "issue")
+	if retry.Receipt != a.Receipt || other.Receipt == a.Receipt {
+		t.Fatal("receipt scope")
+	}
+	if _, err := b.verify(strings.Repeat("x", 60)); err == nil {
+		t.Fatal("unknown voucher")
+	}
+	if _, err := b.benefit(b.Rows[4].Action, sampleAction); err == nil {
+		t.Fatal("premature action")
+	}
+	result, err := b.verify(a.Receipt)
+	if err != nil || result["inc_iap_quantity"] != 0 {
+		t.Fatal("failed verification or paid balance")
+	}
+	if _, err := b.verify(a.Receipt); err == nil {
+		t.Fatal("repeat voucher")
+	}
+	pending, _ := b.view(4, "issue")
+	if pending.Receipt != "" || pending.Action != b.Rows[4].Action {
+		t.Fatal("lost pending action")
+	}
+	if _, err := b.benefit(pending.Action, "unrelated"); err == nil {
+		t.Fatal("wrong action")
+	}
+	if _, err := b.benefit(pending.Action, sampleAction); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.benefit(pending.Action, sampleAction); err == nil {
+		t.Fatal("repeat action")
+	}
+	ready, _ := b.view(4, "status")
+	other, _ = b.view(5, "status")
+	if !ready.Ready || other.Ready || other.Receipt != "" {
+		t.Fatal("private eligibility")
+	}
+	if len(offerReference(false)["coin_list"].([]profile)) != 0 || len(offerReference(true)["coin_list"].([]profile)) != 1 {
+		t.Fatal("market isolation")
+	}
+}

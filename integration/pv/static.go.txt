@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"blustone-platformv/internal/accounts"
+	"crypto/x509"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"os"
+	"strconv"
+	"sync/atomic"
+
+	"blustone-platformv/internal/httpapi"
+	"blustone-platformv/internal/player"
+	"blustone-platformv/internal/registry"
+	"blustone-platformv/internal/storage"
+)
+
+// Only the static guest lab needs this listener. Keep its trust domain
+// separate from the adapter, session and account service certificates.
+func fixtureValidator(backend *http.Server, store *storage.SQLite, h httpapi.Handler) *http.Server {
+	ca, err := os.ReadFile("/certs/world-ca.crt")
+	roots := x509.NewCertPool()
+	if err != nil || !roots.AppendCertsFromPEM(ca) || backend.TLSConfig == nil ||
+		os.Getenv("FIXTURE_VALIDATE_ADDR") != ":8091" || os.Getenv("NATARA_LISTEN_ADDR") != "" ||
+		os.Getenv("PLAYER_FEATURES") == "true" || h.Config.AppCode != "_SR" {
+		panic("invalid fixture validation configuration")
+	}
+	mux := http.NewServeMux()
+	platform := http.NewServeMux()
+	platform.Handle("/", backend.Handler)
+	// Cold auto-login can ask for the unselected world (0). This profile
+	// has exactly one advertised choice. PV still verifies vs_token itself.
+	if len(h.Config.Servers) == 1 && h.Config.Servers[0].ID == 4 {
+		platform.HandleFunc("/v2/account/Login", func(w http.ResponseWriter, r *http.Request) {
+			r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+			if err := r.ParseForm(); err != nil {
+				http.Error(w, "invalid form", 400)
+				return
+			}
+			if len(r.PostForm["srv_id"]) == 1 && r.PostForm.Get("srv_id") == "0" {
+				h.Log.Info("fixture_auto_world_selected")
+				r.PostForm.Set("srv_id", "4")
+			}
+			h.ServeHTTP(w, r)
+		})
+	}
+	platform.Handle("/pv_tracker/MarkAP", &fixtureTracker{})
+	for _, op := range []string{"ReqIAPRef", "ReqActionRef", "ReqActionBenefit", "IAPVerify"} {
+		platform.HandleFunc("/v2/purchase/"+op, fixtureOfferHandler(store))
+	}
+	backend.Handler = platform
+	service := &player.Service{Store: store, Accounts: h.Service, AppCode: h.Config.AppCode,
+		ProfileOrigin: "http://10.0.2.2:18180"}
+	platform.HandleFunc("/pv_account/get_token", service.TokenHandler)
+	platform.HandleFunc("/pv_tracker/RecordPerformance", fixtureRelations(service))
+	platform.HandleFunc("/pv_account/register_push_token", fixturePushSink(store))
+	for _, op := range socialPaths {
+		platform.HandleFunc("/relation/"+op, fixtureRelations(service))
+	}
+	for _, op := range []string{"RequestInvite", "GetInvitationCnt", "RequestAcceptInvitation", "RequestUserReport"} {
+		platform.HandleFunc("/relation/"+op, fixturePublicRelations(store))
+	}
+	for _, path := range []string{"/push/GetOption", "/push/SetOption"} {
+		platform.HandleFunc(path, fixtureRelations(service))
+	}
+	for _, path := range []string{"/message/GetUnreadCount", "/message/TakeAttachment",
+		"/message/GetReceivedList", "/message/GetSentList", "/message/Read", "/message/Archive", "/message/RemoveReceived", "/message/RemoveSent", "/message/Send"} {
+		platform.HandleFunc(path, fixtureRelations(service))
+	}
+	mux.Handle("/internal/accounts/v1/validate", withFixtureState(store, player.Validator{
+		Service:    service,
+		Identities: registry.Identities{"spiffe://blustone.local/game/fixture": {"validate"}},
+	}))
+	return &http.Server{Addr: ":8091", Handler: mux,
+		TLSConfig:         backendTLS(backend.TLSConfig.Certificates[0], roots),
+		ReadHeaderTimeout: backend.ReadHeaderTimeout, ReadTimeout: backend.ReadTimeout,
+		WriteTimeout: backend.WriteTimeout, IdleTimeout: backend.IdleTimeout,
+		MaxHeaderBytes: backend.MaxHeaderBytes}
+}
+
+// Only the caller and private display profiles appear in this lab.
+// Never expose other local identities to the client for suggestions.
+func fixtureRelations(service *player.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		send := func(code int, data any) {
+			_ = json.NewEncoder(w).Encode(map[string]any{"result_code": code, "ret_data": data})
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		if r.Method != "POST" || r.URL.RawQuery != "" || r.ParseForm() != nil || r.PostForm.Get("app_code") != "_SR" {
+			send(2, nil)
+			return
+		}
+		for _, vs := range r.PostForm {
+			if len(vs) != 1 {
+				send(2, nil)
+				return
+			}
+		}
+		id, err := strconv.ParseUint(r.PostForm.Get("pvid"), 10, 32)
+		otp := r.PostForm.Get("otp")
+		if err != nil || id == 0 || len(otp) == 0 || len(otp) > 255 {
+			send(3, nil)
+			return
+		}
+		identity, err := service.Validate(r.Context(), uint32(id), otp)
+		if errors.Is(err, accounts.ErrCredentials) || errors.Is(err, accounts.ErrFrozen) {
+			send(3, nil)
+			return
+		}
+		if err != nil || !identity.Valid || identity.PVID != uint32(id) {
+			send(6, nil)
+			return
+		}
+		switch r.URL.Path {
+		case "/pv_tracker/RecordPerformance":
+			if len(r.PostForm) != 4 {
+				send(2, nil)
+				return
+			}
+			count, valid := performanceBatch(r.PostForm.Get("list"))
+			if !valid {
+				send(2, nil)
+				return
+			}
+			performanceRows.Add(uint64(count))
+			send(1, map[string]any{"accepted": count})
+		case "/push/GetOption", "/push/SetOption":
+			send(fixtureOptions(service.Store, r, identity.PVID))
+		case "/message/GetUnreadCount", "/message/GetReceivedList", "/message/GetSentList", "/message/Read", "/message/Archive", "/message/RemoveReceived", "/message/RemoveSent", "/message/Send", "/message/TakeAttachment":
+			send(fixtureMail(service.Store, r, identity.PVID, identity.DisplayName))
+			return
+		default:
+			send(fixtureFriends(service.Store, r, identity))
+		}
+	}
+}
+
+// Analytics is transport-authenticated only. Count accepted events without
+// keeping identifiers or event values, and never use them to authorize play.
+type fixtureTracker struct{ received atomic.Uint64 }
+
+func (t *fixtureTracker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	r.Body = http.MaxBytesReader(w, r.Body, 16384)
+	valid := r.Method == "POST" && r.URL.RawQuery == "" && r.ParseForm() == nil && len(r.PostForm) == 7
+	f := r.PostForm
+	for _, k := range []string{"app_code", "app_ver", "pvid", "point_idx", "value", "market", "srv_id"} {
+		valid = valid && len(f[k]) == 1
+	}
+	_, pvidErr := strconv.ParseUint(f.Get("pvid"), 10, 64)
+	_, marketErr := strconv.ParseInt(f.Get("market"), 10, 32)
+	if !valid || pvidErr != nil || marketErr != nil || f.Get("app_code") != "_SR" || f.Get("app_ver") == "" || f.Get("srv_id") != "4" {
+		_ = json.NewEncoder(w).Encode(map[string]any{"result_code": 2, "ret_data": map[string]bool{"accepted": false}})
+		return
+	}
+	t.received.Add(1)
+	_ = json.NewEncoder(w).Encode(map[string]any{"result_code": 1, "ret_data": map[string]bool{"accepted": true}})
+}

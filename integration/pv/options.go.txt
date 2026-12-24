@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+	"strconv"
+	"sync"
+
+	"blustone-platformv/internal/storage"
+)
+
+// Static button names in SR_COMMON/5_UI_CM_SET/1_UI_CM_ST. Local timers
+// and the aggregate control stay on the client. Nothing here registers a
+// device, schedules notifications or contacts a provider.
+var optionNames = [...]string{"do_not_disturb", "temple_detect", "hot_deal", "time_limit_event", "friend_request", "msg_receive", "gvg_register", "gvg_defense", "gvg_offense", "gvg_result"}
+var optionLock sync.Mutex
+
+type optionState struct {
+	Version int
+	Owner   uint32
+	Flags   [len(optionNames)]int
+}
+
+func (state *optionState) change(raw string) bool {
+	var patch []map[string]json.RawMessage
+	if len(raw) > 4096 || json.Unmarshal([]byte(raw), &patch) != nil || len(patch) > len(state.Flags) {
+		return false
+	}
+	seen := [len(optionNames)]bool{}
+	flags := state.Flags
+	for _, entry := range patch {
+		var name string
+		if len(entry) != 2 || json.Unmarshal(entry["id"], &name) != nil {
+			return false
+		}
+		i := slices.Index(optionNames[:], name)
+		if i < 0 || seen[i] {
+			return false
+		}
+		seen[i] = true
+		switch string(entry["is_active"]) {
+		case "0":
+			flags[i] = 0
+		case "1":
+			flags[i] = 1
+		default:
+			return false
+		}
+	}
+	state.Flags = flags
+	return true
+}
+
+func fixtureOptions(store *storage.SQLite, r *http.Request, owner uint32) (int, any) {
+	writing := r.URL.Path == "/push/SetOption"
+	if r.PostForm.Has("option") != writing {
+		return 2, nil
+	}
+	key := "fixture.options.v1." + strconv.FormatUint(uint64(owner), 10)
+	ctx := r.Context()
+	optionLock.Lock()
+	defer optionLock.Unlock()
+	state := optionState{Version: 1, Owner: owner}
+	err := store.Transaction(ctx, func(tx *sql.Tx) error {
+		before, err := store.ReadDocument(ctx, tx, key)
+		if err != nil {
+			return err
+		}
+		if before != nil && (json.Unmarshal(before, &state) != nil || state.Version != 1 || state.Owner != owner) {
+			return errors.New("invalid preference owner")
+		}
+		for _, v := range state.Flags {
+			if v != 0 && v != 1 {
+				return errors.New("invalid preference state")
+			}
+		}
+		if !writing {
+			return nil
+		}
+		if !state.change(r.PostForm.Get("option")) {
+			return errOptionInput
+		}
+		after, err := json.Marshal(state)
+		if err != nil || bytes.Equal(before, after) {
+			return err
+		}
+		return store.WriteDocument(ctx, tx, key, after)
+	})
+	if errors.Is(err, errOptionInput) {
+		return 2, nil
+	}
+	if err != nil {
+		return 6, nil
+	}
+	rows := make([]profile, 0, len(optionNames))
+	for i, name := range optionNames {
+		rows = append(rows, profile{"id": name, "is_active": state.Flags[i]})
+	}
+	return 1, rows
+}
+
+var errOptionInput = errors.New("invalid preference update")

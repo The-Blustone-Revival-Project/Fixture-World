@@ -1,0 +1,23 @@
+{
+  "spiffe://blustone.local/adapter-a": [
+    "create",
+    "lookup",
+    "revoke",
+    "invalidate",
+    "replay",
+    "rate",
+    "health"
+  ],
+  "spiffe://blustone.local/adapter-b": [
+    "create",
+    "lookup",
+    "revoke",
+    "invalidate",
+    "replay",
+    "rate",
+    "health"
+  ],
+  "spiffe://blustone.local/healthcheck": [
+    "health"
+  ]
+}

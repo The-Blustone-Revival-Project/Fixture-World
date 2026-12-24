@@ -1,0 +1,13 @@
+{
+  "app_code": "_SR",
+  "servers": [
+    {
+      "id": 4,
+      "name": "Fixture World",
+      "description": "Isolated local mock world",
+      "public_url": "http://10.0.2.2:18180",
+      "resource_download_url": "http://10.0.2.2:18180",
+      "resource_version": 28010
+    }
+  ]
+}

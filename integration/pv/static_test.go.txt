@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestFixtureBlitzPortraits(t *testing.T) {
+	g := fixtureContacts{Owner: 810001, NextID: 100}
+	code, v := g.run("GetTargetUserInfo", map[string][]string{"list": {`[810001,810101,810102,810020,810021]`}}, "Guest", "", 100)
+	rows := v.(profile)["list"].([]profile)
+	if code != 1 || len(rows) != 3 || rows[0]["nick_name"] != "Guest" || rows[1]["nick_name"] != "Ranger01" || rows[2]["nick_name"] != "Ranger20" || len(g.People) != 0 {
+		t.Fatal("private portraits")
+	}
+}
+
+func TestFixturePrivateContacts(t *testing.T) {
+	g := fixtureContacts{Owner: 2}
+	g.open(100)
+	if len(g.accepted()) != 0 {
+		t.Fatal("invitation leaked")
+	}
+	g.People[1].Kind = 1
+	row := g.People[1].view(g.Opened, 150)
+	if row["reg_utc"] != int64(100) || row["tick"] != int64(150000) {
+		t.Fatal("directory times")
+	}
+	g.People[0].Kind = 1
+	g.People[0].Blocked = true
+	if ids := g.accepted(); len(ids) != 1 || ids[0] != 3 {
+		t.Fatal(ids)
+	}
+	for _, code := range []int{400, 401, 403, 503} {
+		r := httptest.NewRequest("POST", "/internal/accounts/v1/validate", nil)
+		r.Header.Set("X-Fixture-Contacts", "accepted")
+		r.Header.Set("X-Fixture-Mail", "welcome")
+		r.Header.Set("X-Fixture-Offer", "issue")
+		w := httptest.NewRecorder()
+		// Nil storage proves the error path performs no contact lookup.
+		withFixtureState(nil, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(code)
+			_, _ = w.Write([]byte(`{"valid":false}`))
+		})).ServeHTTP(w, r)
+		if w.Code != code || w.Body.String() != `{"valid":false}` {
+			t.Fatal("altered validator failure")
+		}
+	}
+}
+
+func TestFixtureRecommend(t *testing.T) {
+	g := fixtureContacts{Owner: 10, NextID: 100}
+	g.open(100)
+	for _, tc := range []struct {
+		name    string
+		cleared bool
+		now     int64
+		code    int
+	}{
+		{"Aurora", false, 101, 2001}, {"Aurora", true, 99, 2001}, {"Aurora", true, 100 + 14*86400, 2001},
+		{"Other", true, 101, 2001}, {"Aurora", true, 100 + 14*86400 - 1, 1}, {"Birch", true, 101, 2001},
+	} {
+		if code, _ := g.recommend(tc.name, tc.cleared, 100, tc.now); code != tc.code {
+			t.Fatal(tc, code)
+		}
+	}
+	if g.Recommended != 2 {
+		t.Fatal("recommendation changed")
+	}
+}
+
+func TestFixtureTracker(t *testing.T) {
+	h := new(fixtureTracker)
+	form := "app_code=_SR&app_ver=2.8.0.1&market=1&srv_id=4&pvid=12&point_idx=&value="
+	for _, tc := range []struct {
+		body string
+		code int
+	}{
+		{form, 1}, {form + "abc", 1}, {form + "&pvid=13", 2}, {form + "&otp=bad", 2},
+		{strings.TrimSuffix(form, "&value="), 2}, {strings.Replace(form, "srv_id=4", "srv_id=3", 1), 2},
+	} {
+		r := httptest.NewRequest("POST", "/pv_tracker/MarkAP", strings.NewReader(tc.body))
+		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		var out struct {
+			Code int `json:"result_code"`
+		}
+		if json.Unmarshal(w.Body.Bytes(), &out) != nil || out.Code != tc.code {
+			t.Fatal("wrong result")
+		}
+	}
+	if h.received.Load() != 2 {
+		t.Fatal("incorrect event count")
+	}
+}
+func TestFixtureMail(t *testing.T) {
+	b := postbox{Version: 1, Owner: 45, Letters: []letter{{ID: 1, Text: "hello", Created: 1000}}}
+	req := func(path, target string, now int64, want int) {
+		t.Helper()
+		code, _ := b.run("/message/"+path, map[string][]string{"target_list": {target}}, "guest", now, person{ID: officeID, Name: officeName})
+		if code != want {
+			t.Fatalf("%s got %v", path, code)
+		}
+	}
+	req("RemoveReceived", "1,1,", 1001, 2001)
+	req("RemoveReceived", "1,2,", 1001, 2001)
+	req("RemoveSent", "1", 1001, 2001)
+	if b.unread() != 1 {
+		t.Fatal("failed removal affected inbox")
+	}
+	req("Read", "1", 1001, 1)
+	req("Read", "1", 1002, 1)
+	if b.unread() != 0 {
+		t.Fatal("unread count")
+	}
+	req("Read", "1", 1000+7*86400, 2001)
+	if !b.Letters[0].Removed || b.Letters[0].Text != "" {
+		t.Fatal("mail expiry")
+	}
+}
+
+func TestFixtureContactIsolation(t *testing.T) {
+	for _, owner := range []uint32{2, 3, 41, 42} {
+		g := fixtureContacts{Owner: owner, NextID: 100}
+		g.open(150)
+		g.open(200)
+		if len(g.People) != 2 || g.lookup(owner) != nil || g.People[1].Kind != 3 {
+			t.Fatal("invalid initial contacts")
+		}
+		req := func(ids string, want int) {
+			code, _ := g.run("FriendReqReject", map[string][]string{"target_friend_id_list": {ids}}, "guest", "", 200)
+			if code != want {
+				t.Fatal(ids, code)
+			}
+		}
+		req("[100,45]", 2001)
+		req("[100,100]", 2001)
+		req("[100]", 1)
+		req("[100]", 2001)
+		if g.People[1].Kind != 0 {
+			t.Fatal("rejected request remains pending")
+		}
+	}
+}
+
+func TestFixtureOptionPatch(t *testing.T) {
+	state := optionState{Version: 1, Owner: 1}
+	if !state.change(`[{"id":"msg_receive","is_active":1}]`) || state.Flags[5] != 1 {
+		t.Fatal("preference not applied")
+	}
+	copy := state
+	for _, raw := range []string{`[{"id":"msg_receive","is_active":0},{"id":"unknown","is_active":1}]`, `[{"id":"msg_receive","is_active":null}]`, `[{"id":"msg_receive","is_active":-1}]`, ""} {
+		if state.change(raw) || state != copy {
+			t.Fatal("accepted partial preference change")
+		}
+	}
+	if !state.change("null") || state != copy {
+		t.Fatal("empty refresh")
+	}
+}
+
+func TestFixtureGuildPortraits(t *testing.T) {
+	for _, tc := range []struct {
+		guest uint32
+		ids   string
+	}{{5, "[7,6]"}, {6, "[5,7]"}, {8, "[5,6]"}} {
+		g := fixtureContacts{Owner: tc.guest, NextID: 100}
+		code, reply := g.run("GetTargetUserInfo", map[string][]string{"list": {tc.ids}}, "Snow", "", 1800000000)
+		if code != 1 {
+			t.Fatal(code)
+		}
+		rows := reply.(profile)["list"].([]profile)
+		if len(rows) != 2 || rows[0]["nick_name"] != "Cedar" || rows[1]["nick_name"] != "Flint" || g.Opened != 0 {
+			t.Fatal("guild portrait projection")
+		}
+	}
+}
+
+func TestWelcomeAttachment(t *testing.T) {
+	for _, bad := range []letter{{ID: 1}, {ID: 1, Sent: true, FuelCoupon: true}, {ID: 1, Archived: true, FuelCoupon: true}, {ID: 1, Removed: true, FuelCoupon: true}, {ID: 1, Taken: true, FuelCoupon: true}} {
+		b := postbox{Version: 1, Owner: 42, Letters: []letter{bad}}
+		if code, _ := b.run("/message/TakeAttachment", map[string][]string{"message_id": {"1"}}, "Snow", 101, person{}); code != 2001 {
+			t.Fatal("unavailable claim accepted")
+		}
+	}
+	for _, age := range []int64{1, 7 * 86400} {
+		b := postbox{Version: 1, Owner: 42, Letters: []letter{{ID: 1, Created: 100, FuelCoupon: true}}}
+		claim := func() int {
+			code, _ := b.run("/message/TakeAttachment", map[string][]string{"message_id": {"1"}}, "Snow", 100+age, person{})
+			return code
+		}
+		if (claim() == 1) != (age == 1) || b.Letters[0].Taken != (age == 1) || claim() != 2001 {
+			t.Fatal("expiry or replay")
+		}
+	}
+}
+
+func TestFixtureInvitations(t *testing.T) {
+	g := publicRelations{Version: 1, Pending: map[string]int64{}}
+	fields := map[string][]string{"market": {"1"}, "platform": {"1"}}
+	code, data := g.event("RequestInvite", fields, 500)
+	if code != 1 {
+		t.Fatal("issue")
+	}
+	fields["msg"] = []string{data.(profile)["msg"].(string)}
+	if code, _ = g.event("RequestAcceptInvitation", fields, 500+86400); code != 2001 || g.Accepted != 0 {
+		t.Fatal("expiry")
+	}
+	delete(fields, "msg")
+	fields["pvid"] = []string{"35"}
+	if code, _ = g.event("RequestInvite", fields, 600); code != 2 {
+		t.Fatal("unexpected identity")
+	}
+	delete(fields, "pvid")
+	contacts := fixtureContacts{Owner: 78, NextID: 100}
+	contacts.open(500)
+	p := &contacts.People[1]
+	p.Kind = 1
+	fields["target_pvid"] = []string{"3"}
+	for _, r := range []struct {
+		now      int64
+		expected int
+	}{{510, 1}, {511, 2001}, {86400, 1}} {
+		if code, _ = contacts.run("SendFriendInviteMsg", fields, "", "", r.now); code != r.expected {
+			t.Fatal("daily cap")
+		}
+	}
+	p.Blocked = true
+	if code, _ = contacts.run("SendFriendInviteMsg", fields, "", "", 172800); code != 2001 {
+		t.Fatal("blocked")
+	}
+	report := map[string][]string{"app_code": {"_SR"}, "app_ver": {"2.8.0.1"}, "market": {"1"}, "pvid": {"32"}, "target_pvid": {"3"}, "report": {"sample text"}}
+	if code, _ = g.event("RequestUserReport", report, 600); code != 1 || g.Reports != 1 {
+		t.Fatal("missing count")
+	}
+	raw, _ := json.Marshal(g)
+	if strings.Contains(string(raw), "sample text") || strings.Contains(string(raw), "pvid") {
+		t.Fatal("report retained")
+	}
+}

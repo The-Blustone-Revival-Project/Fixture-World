@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Standalone pilot. Never layer this on the synthetic lab Compose file.
+name: fixture-world-integrated
+services:
+  fixture-world:
+    build: .
+    restart: unless-stopped
+    logging: {driver: local, options: {max-size: 10m, max-file: "4"}}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      WORLD_ID: "1"
+      WORLD_PV_ORIGIN: ${WORLD_PV_ORIGIN:-https://accounts:8091}
+      WORLD_PV_IDENTITY: ${WORLD_PV_IDENTITY:-spiffe://example.invalid/pv-mail}
+      WORLD_TRANSPORT_IDENTITY: ${WORLD_TRANSPORT_IDENTITY:-spiffe://example.invalid/transport-game}
+      WORLD_ASSET_ORIGIN: ${WORLD_ASSET_ORIGIN:-http://resources.example.invalid}
+      WORLD_PROFILE_URL: ${WORLD_PROFILE_URL:-http://profiles.example.invalid/default-v1.png}
+      WORLD_ADMIT_PLAYERS: "${WORLD_ADMIT_PLAYERS:-false}"
+    volumes:
+      - integrated-data:/data
+      - ./.local/reference:/reference:ro
+      - ./.secrets/integrated:/certs:ro
+    networks: [services]
+    healthcheck:
+      test: ["CMD", "/service", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  integrated-data:
+networks:
+  services:
+    external: true
+    name: ${WORLD_PRIVATE_NETWORK:-blustone-private}

@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package world
+
+import (
+	"net/url"
+	"slices"
+)
+
+// Use wire IDs with a matching base rank and a complete hunter reference.
+func (s *Server) recruitPool(rank int) []string {
+	refs := []string{}
+	for _, offer := range s.searches {
+		if offer.Rank == rank && s.strength[hunterRank{offer.CardID, rank}] != nil {
+			refs = append(refs, offer.CardID)
+		}
+	}
+	slices.Sort(refs)
+	return slices.Compact(refs)
+}
+
+// No billing. A ticket request is always bound to its exact inventory row.
+// A missing, locked or incompatible ticket cannot fall back to Manda.
+func (s *Server) recruit(p *Player, f url.Values, now int64) Reply {
+	count, okCount := number(f, "cnt")
+	kind, okKind := number(f, "gacha_type")
+	ticket, okTicket := number(f, "item_inst_id")
+	if !okCount || !okKind || (!okTicket && f.Get("item_inst_id") != "") || p.Battle != nil || (count != 1 && count != 11) || len(p.Cards)+count > 100 {
+		return reject("invalid recruit request")
+	}
+	cost, rank, slot := 0, 0, -1
+	if ticket != 0 {
+		slot = slices.IndexFunc(p.Items, func(row Item) bool { return row.ID == ticket && row.Lock == 0 && row.Qty > 0 })
+		if slot < 0 {
+			return reject("ticket unavailable")
+		}
+		offer := map[string]struct{ kind, count, rank int }{
+			"GC2": {1, 1, 0}, "GC8": {4, 1, 3}, "GC10": {2, 11, 0}, "GC11": {8, 1, 4},
+		}[p.Items[slot].Ref]
+		if offer.kind != kind || offer.count != count {
+			return reject("wrong recruitment ticket")
+		}
+		rank = offer.rank
+	} else {
+		switch {
+		case count == 1 && kind == 1:
+			cost = 30
+		case count == 11 && kind == 2:
+			cost = 300
+		default:
+			return reject("unknown recruit option")
+		}
+		if p.Free < cost {
+			return reject("insufficient free Manda")
+		}
+	}
+	// Deterministic fixture sequence. The final bundle slot is always rank 3+.
+	cards := []Object{}
+	for i := 0; i < count; i++ {
+		n := p.RecruitCount + 1
+		base := rank
+		if base == 0 {
+			switch {
+			case n%10 == 0:
+				base = 4
+			case n%3 == 0 || i == 10:
+				base = 3
+			default:
+				base = 2
+			}
+		}
+		pool := s.recruitPool(base)
+		if len(pool) == 0 {
+			return reject("no eligible recruit")
+		}
+		ref := pool[(n-1)%len(pool)]
+		duplicate := 0
+		if p.Book[ref] > 0 {
+			duplicate = 1
+		}
+		id := p.issue(ref, base, 0, now)
+		row := p.card(id).wire()
+		row["index_id"], row["is_duplicate"] = i, duplicate
+		row["reward"] = Object{"ref_id": ref, "qty": 1}
+		cards = append(cards, row)
+		p.RecruitCount++
+	}
+	consumed := []Object{}
+	if slot >= 0 {
+		p.Items[slot].Qty--
+		if p.Items[slot].Qty == 0 {
+			p.Items = slices.Delete(p.Items, slot, slot+1)
+		}
+		consumed = append(consumed, Object{"inst_id": ticket, "qty": 1})
+	}
+	before := p.Mileage
+	p.Mileage += cost / 3
+	p.Free -= cost
+	out := Object{"cnt": count, "cost": cost, "granted": count, "card": cards, "achievement": p.goals(),
+		"user":               Object{"iap_qty": 0, "free_iap_qty": p.Free, "gold": Object{"cur": p.Gold}},
+		"consumed_inst_list": consumed, "point": pair(before, p.Mileage)}
+	if count == 1 {
+		out["card"] = cards[0]
+	}
+	return ok(out)
+}
+
+func (p *Player) claimMileage(f url.Values) Reply {
+	target, valid := number(f, "target_point")
+	if !valid || p.Mileage < target {
+		return reject("insufficient mileage")
+	}
+	before := p.Mileage
+	var ref string
+	switch {
+	case target == 50 && !p.MileageHalf:
+		p.MileageHalf = true
+		ref = "GC2"
+	case target == 100 && p.MileageHalf:
+		p.MileageHalf = false
+		p.Mileage -= 100
+		ref = "GC8"
+	default:
+		return reject("mileage tier unavailable")
+	}
+	return ok(Object{"point": pair(before, p.Mileage), "target_point": target, "achievement": p.goals(), "item": []Object{p.grantStack(ref, 1)}})
+}

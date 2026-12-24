@@ -1,0 +1,11 @@
+# Only pass inputs needed by the World image to the Docker builder.
+**
+!go.mod
+!go.sum
+!LICENSE
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!references/
+!references/contracts.snapshot.json

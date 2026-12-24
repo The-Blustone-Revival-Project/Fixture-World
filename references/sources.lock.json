@@ -1,0 +1,21 @@
+{
+  "sources": {
+    "guide": {
+      "path": "../bluestone-api-docs",
+      "commit": "9d3e3e724caa873c6ade1d37dd3a7ec92efccf87"
+    },
+    "community_server": {
+      "path": "../bluestone-api/Blustone-Server",
+      "commit": "90f4717e18a99b544da9f614b080feb95cef8c1a"
+    },
+    "pv": {
+      "path": "../platformv",
+      "commit": "97166911a06661c489db80f1b25e8f10673c1bfd"
+    },
+    "transport": {
+      "path": "../blustone-transport",
+      "commit": "6de5f56723f50a0fa73ac6c666b9c42cd975fda4"
+    }
+  },
+  "guide_contracts_sha256": "726f6db4930ca5ae8970968b36ce82547691795fd6734d30e9bba55d17f93fd6"
+}

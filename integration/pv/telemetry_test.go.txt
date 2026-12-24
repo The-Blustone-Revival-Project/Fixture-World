@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestFixtureTiming(t *testing.T) {
+	row := `[{"url":"http://127.0.0.1:18180/","ip":"127.0.0.1","lookup":0,"connect":2,"cli_send":3,"srv_process":4,"cli_rcv":2,"end_utc":1800000000,"m_bKeepAlive":1,"net_type":"WIFI"}]`
+	if count, ok := performanceBatch(row); !ok || count != 1 {
+		t.Fatal("performance row")
+	}
+	if count, ok := performanceBatch("null"); !ok || count != 0 {
+		t.Fatal("empty filtered batch")
+	}
+	for _, bad := range []string{"", "[]", "{}", strings.Replace(row, ":1,", ":true,", 1), strings.Replace(row, "WIFI", "Other", 1), strings.Replace(row, ":3,", ":-1,", 1), strings.Replace(row, ":4,", ":1.1,", 1)} {
+		if _, ok := performanceBatch(bad); ok {
+			t.Fatal("bad sample admitted")
+		}
+	}
+	if fixtureTokenFormat.MatchString("real-device") || !fixtureTokenFormat.MatchString("fixture-push-"+strings.Repeat("a", 32)) {
+		t.Fatal("synthetic tokens only")
+	}
+}

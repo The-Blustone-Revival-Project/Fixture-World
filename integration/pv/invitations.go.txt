@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/url"
+	"strings"
+	"sync"
+	"time"
+	"unicode/utf8"
+
+	"blustone-platformv/internal/storage"
+)
+
+// These forms have no game OTP. Treat them as anonymous lab events after
+// Transport verification. No PVID lookup, account mutation or outbound I/O.
+type publicRelations struct {
+	Version           int
+	Pending           map[string]int64
+	Accepted, Reports int
+}
+
+var publicRelationLock sync.Mutex
+
+func (g *publicRelations) event(op string, f url.Values, now int64) (int, any) {
+	if f.Get("market") != "1" {
+		return 2, nil
+	}
+	if op == "RequestUserReport" {
+		// The sender is an unverified claim. Retain only a count. Do not
+		// persist the report, resolve an account, or take moderation action.
+		sender, target := field(f, "pvid"), field(f, "target_pvid")
+		body := strings.TrimSpace(f.Get("report"))
+		if len(f) != 6 || f.Get("app_code") != "_SR" || f.Get("app_ver") == "" || sender == 0 || target == 0 || sender == target || len(body) == 0 || len(body) > 1024 || !utf8.ValidString(body) {
+			return 2, nil
+		}
+		g.Reports++
+		return 1, profile{"accepted": true}
+	}
+	if f.Get("platform") != "1" {
+		return 2, nil
+	}
+	for msg, until := range g.Pending {
+		if until <= now {
+			delete(g.Pending, msg)
+		}
+	}
+	switch op {
+	case "RequestInvite":
+		if len(f) != 2 {
+			return 2, nil
+		}
+		if len(g.Pending) >= 256 {
+			return 2001, nil
+		}
+		msg := rand.Text()
+		g.Pending[msg] = now + 86400
+		return 1, profile{"msg": msg}
+	case "RequestAcceptInvitation":
+		msg := f.Get("msg")
+		if len(f) != 3 || msg == "" || len(msg) > 128 {
+			return 2, nil
+		}
+		if _, ok := g.Pending[msg]; !ok {
+			return 2001, nil
+		}
+		delete(g.Pending, msg)
+		g.Accepted++
+		return 1, profile{"accepted": true}
+	case "GetInvitationCnt":
+		if len(f) != 2 {
+			return 2, nil
+		}
+		return 1, profile{"cnt": g.Accepted}
+	}
+	return 2, nil
+}
+
+func fixturePublicRelations(store *storage.SQLite) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		reply := func(code int, data any) {
+			_ = json.NewEncoder(w).Encode(profile{"result_code": code, "ret_data": data})
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		if r.Method != "POST" || r.URL.RawQuery != "" || r.ParseForm() != nil {
+			reply(2, nil)
+			return
+		}
+		for _, v := range r.PostForm {
+			if len(v) != 1 {
+				reply(2, nil)
+				return
+			}
+		}
+		const key = "fixture.anonymous-relations.v1"
+		ctx := r.Context()
+		op := strings.TrimPrefix(r.URL.Path, "/relation/")
+		var code int
+		var data any
+		publicRelationLock.Lock()
+		err := store.Transaction(ctx, func(tx *sql.Tx) error {
+			raw, err := store.ReadDocument(ctx, tx, key)
+			if err != nil {
+				return err
+			}
+			g := publicRelations{Version: 1, Pending: map[string]int64{}}
+			if raw != nil && (json.Unmarshal(raw, &g) != nil || g.Version != 1 || g.Pending == nil || g.Accepted < 0 || g.Reports < 0 || len(g.Pending) > 256) {
+				return errors.New("invalid local invitation state")
+			}
+			code, data = g.event(op, r.PostForm, time.Now().Unix())
+			if code != 1 || op == "GetInvitationCnt" {
+				return nil
+			}
+			after, err := json.Marshal(g)
+			if err != nil {
+				return err
+			}
+			return store.WriteDocument(ctx, tx, key, after)
+		})
+		publicRelationLock.Unlock()
+		if err != nil {
+			reply(6, nil)
+			return
+		}
+		reply(code, data)
+	}
+}

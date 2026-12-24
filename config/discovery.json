@@ -1,0 +1,82 @@
+{
+  "pv_url": "http://10.0.2.2:18180",
+  "country_code": "US",
+  "maintenance": false,
+  "url_list": [
+    {
+      "url_key": "_SR",
+      "address": "http://10.0.2.2:18180",
+      "param_format": ""
+    },
+    {
+      "url_key": "Main",
+      "address": "http://10.0.2.2:18180",
+      "param_format": ""
+    },
+    {
+      "url_key": "auth",
+      "address": "http://10.0.2.2:18180",
+      "param_format": ""
+    },
+    {
+      "url_key": "sns_list",
+      "address": "http://10.0.2.2:18180",
+      "param_format": ""
+    },
+    {
+      "url_key": "api",
+      "address": "http://10.0.2.2:18180",
+      "param_format": ""
+    },
+    {
+      "url_key": "cdn",
+      "address": "http://10.0.2.2:18180",
+      "param_format": ""
+    },
+    {
+      "url_key": "resource",
+      "address": "http://10.0.2.2:18180",
+      "param_format": ""
+    },
+    {
+      "url_key": "notice",
+      "address": "http://10.0.2.2:18180/resources/village/news",
+      "param_format": ""
+    },
+    {
+      "url_key": "community",
+      "address": "http://10.0.2.2:18180/resources/village/forums",
+      "param_format": ""
+    },
+    {
+      "url_key": "tip",
+      "address": "http://10.0.2.2:18180/resources/village/tips",
+      "param_format": ""
+    },
+    {
+      "url_key": "help_desk",
+      "address": "http://10.0.2.2:18180/resources/village/support",
+      "param_format": ""
+    },
+    {
+      "url_key": "customer_service",
+      "address": "http://10.0.2.2:18180/resources/village/support",
+      "param_format": ""
+    },
+    {
+      "url_key": "rules_service",
+      "address": "http://10.0.2.2:18180/resources/village/play",
+      "param_format": ""
+    },
+    {
+      "url_key": "rules_privacy",
+      "address": "http://10.0.2.2:18180/resources/village/privacy",
+      "param_format": ""
+    },
+    {
+      "url_key": "maintenance",
+      "address": "http://10.0.2.2:18180/maintenance",
+      "param_format": ""
+    }
+  ]
+}

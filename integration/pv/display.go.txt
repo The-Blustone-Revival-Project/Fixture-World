@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+)
+
+type FixtureView struct {
+	Free   int  `json:"free"`
+	Area10 bool `json:"area10"`
+}
+
+// No network fallback, proxy, redirect or new public listener. Call only
+// after PV has authenticated the account, never with a form-supplied ID.
+var displayClient = &http.Client{
+	Timeout: 2 * time.Second,
+	Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return new(net.Dialer).DialContext(ctx, "unix", "/display/world.sock")
+	}},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
+
+func FixtureDisplay(ctx context.Context, id uint32) (view FixtureView, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://world/v1/display/"+strconv.FormatUint(uint64(id), 10), nil)
+	if err != nil {
+		return view, err
+	}
+	resp, err := displayClient.Do(req)
+	if err != nil {
+		return view, err
+	}
+	defer resp.Body.Close()
+	var body struct {
+		Free   *int  `json:"free"`
+		Area10 *bool `json:"area10"`
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 257))
+	if resp.StatusCode != 200 || err != nil || len(raw) > 256 || json.Unmarshal(raw, &body) != nil || body.Free == nil || *body.Free < 0 || body.Area10 == nil {
+		return view, errors.New("invalid World display")
+	}
+	return FixtureView{Free: *body.Free, Area10: *body.Area10}, nil
+}

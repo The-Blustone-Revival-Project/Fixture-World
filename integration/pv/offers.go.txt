@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package main
+
+import (
+	"bytes"
+	"crypto/rand"
+	"database/sql"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"sync"
+
+	"blustone-platformv/internal/storage"
+)
+
+// Only this private probe market accepts a PV-issued test voucher. The
+// device catalog remains empty. No store SDK, paid balance or webhook.
+const probeMarket = "909"
+const sampleOffer = "fixture_snow"
+const sampleAction = "fixture_snow_bonus"
+
+type voucher struct {
+	Owner           uint32
+	Receipt         string
+	Action          uint32
+	Verified, Ready bool
+}
+type offerBook struct {
+	Version int
+	Rows    map[uint32]*voucher
+}
+type offerView struct {
+	Receipt string `json:"receipt,omitempty"`
+	Action  uint32 `json:"action_inst_id,omitempty"`
+	Ready   bool   `json:"ready"`
+}
+
+var offerLock sync.Mutex
+var invalidOffer = errors.New("unknown or already redeemed test offer")
+
+// Called only after the existing validator has checked the guest. Neither
+// purchase callback receives a client-chosen account identifier.
+func (b *offerBook) view(id uint32, mode string) (*offerView, error) {
+	if id == 0 || mode != "issue" && mode != "status" {
+		return nil, invalidOffer
+	}
+	v := b.Rows[id]
+	if v == nil {
+		if mode == "status" {
+			return &offerView{}, nil
+		}
+		if len(b.Rows) >= 4096 {
+			return nil, errors.New("offer limit")
+		}
+		var salt [36]byte
+		if _, err := rand.Read(salt[:]); err != nil {
+			return nil, err
+		}
+		action := binary.LittleEndian.Uint32(salt[:4])
+		if action == 0 {
+			return nil, invalidOffer
+		}
+		for _, other := range b.Rows {
+			if other.Action == action {
+				return nil, invalidOffer
+			}
+		}
+		v = &voucher{Owner: id, Action: action, Receipt: base64.StdEncoding.EncodeToString(append([]byte("fixture:v1:"), salt[4:]...))}
+		b.Rows[id] = v
+	}
+	out := &offerView{Ready: v.Ready}
+	if mode == "issue" && !v.Verified {
+		out.Receipt = v.Receipt
+	}
+	if mode == "issue" && v.Verified && !v.Ready {
+		out.Action = v.Action
+	}
+	return out, nil
+}
+
+func (b *offerBook) verify(receipt string) (profile, error) {
+	if len(receipt) != 60 {
+		return nil, invalidOffer
+	}
+	for _, v := range b.Rows {
+		if v.Receipt != receipt || v.Verified {
+			continue
+		}
+		v.Verified = true
+		v.Receipt = ""
+		return profile{"cur_iap_quantity": 0, "inc_iap_quantity": 0,
+			"content_result": profile{"iap_code": sampleOffer, "action_inst_id": v.Action, "action_code": sampleAction}}, nil
+	}
+	return nil, invalidOffer
+}
+func (b *offerBook) benefit(id uint32, code string) (profile, error) {
+	if id == 0 || code != sampleAction {
+		return nil, invalidOffer
+	}
+	for _, v := range b.Rows {
+		if v.Action != id || !v.Verified || v.Ready {
+			continue
+		}
+		v.Ready = true
+		return profile{"action_code": code, "action_inst_id": id, "action_benefit_quantity": 1,
+			"content_result": profile{"iap_code": sampleOffer, "type": 1, "target_order": 1}}, nil
+	}
+	return nil, invalidOffer
+}
+func updateOffers(store *storage.SQLite, r *http.Request, fn func(*offerBook) error) error {
+	const key = "fixture.offer.v1"
+	offerLock.Lock()
+	defer offerLock.Unlock()
+	ctx := r.Context()
+	return store.Transaction(ctx, func(tx *sql.Tx) error {
+		before, err := store.ReadDocument(ctx, tx, key)
+		if err != nil {
+			return err
+		}
+		b := offerBook{Version: 1, Rows: map[uint32]*voucher{}}
+		if before != nil && (json.Unmarshal(before, &b) != nil || b.Version != 1 || b.Rows == nil || len(b.Rows) > 4096) {
+			return errors.New("invalid offer book")
+		}
+		for id, v := range b.Rows {
+			if id == 0 || v == nil || id != v.Owner || v.Action == 0 || v.Ready && !v.Verified || v.Verified != (v.Receipt == "") {
+				return errors.New("invalid voucher")
+			}
+		}
+		if err := fn(&b); err != nil {
+			return err
+		}
+		after, err := json.Marshal(b)
+		if err != nil || bytes.Equal(before, after) || len(b.Rows) == 0 {
+			return err
+		}
+		return store.WriteDocument(ctx, tx, key, after)
+	})
+}
+
+func offerReference(probe bool) profile {
+	coins := []profile{}
+	bundles := []profile{}
+	if probe {
+		coins = append(coins, profile{"bundle_id": "local_welcome", "bundle_type": 1, "iap_code": sampleOffer,
+			"name": "Snowfield sample", "desc": "One free Manda in the local test market.", "res_id": "IT_FMD_S",
+			"quantity": 1, "price": 0, "float_price": 0, "org_float_price": 0, "limit_type": 1, "max_cnt": 1,
+			"remain_cnt": 1, "is_enabled": 1, "available_utc": 1, "last_update": 1, "end_utc": 2147483647})
+		bundles = append(bundles, profile{"bundle_id": "local_welcome", "bundle_type": 1, "type_order": 1, "label": "Local sample"})
+	}
+	return profile{"coin_list": coins, "bundle_list": bundles, "item_list": []profile{}}
+}
+
+func fixtureOfferHandler(store *storage.SQLite) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		send := func(code int, data any) {
+			_ = json.NewEncoder(w).Encode(profile{"result_code": code, "ret_data": data})
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, 4096)
+		if r.Method != "POST" || r.URL.RawQuery != "" || r.ParseForm() != nil {
+			send(2, nil)
+			return
+		}
+		f := r.PostForm
+		for _, v := range f {
+			if len(v) != 1 {
+				send(2, nil)
+				return
+			}
+		}
+		_, err := strconv.ParseUint(f.Get("market"), 10, 32)
+		if err != nil || f.Get("app_ver") == "" || f.Get("pv_ver") != "2.0.0.0" {
+			send(2, nil)
+			return
+		}
+		probe := f.Get("market") == probeMarket
+		path := r.URL.Path
+		if path == "/v2/purchase/ReqIAPRef" {
+			if len(f) != 3 {
+				send(2, nil)
+				return
+			}
+			send(1, offerReference(probe))
+			return
+		}
+		if f.Get("platform") != "1" {
+			send(2, nil)
+			return
+		}
+		if path == "/v2/purchase/ReqActionRef" {
+			if len(f) != 4 {
+				send(2, nil)
+				return
+			}
+			rows := []profile{}
+			if probe {
+				rows = append(rows, profile{"action_code": sampleAction, "max_cnt": 1, "benefit_quantity": 1})
+			}
+			send(1, profile{"action_ref_list": rows})
+			return
+		}
+		if !probe {
+			send(2001, nil)
+			return
+		}
+		var result profile
+		switch path {
+		case "/v2/purchase/IAPVerify":
+			if len(f) != 7 || f.Get("cash_price") != "0" || f.Get("extra") != "1" || !f.Has("receipt") {
+				send(2, nil)
+				return
+			}
+			err = updateOffers(store, r, func(b *offerBook) error { var e error; result, e = b.verify(f.Get("receipt")); return e })
+		case "/v2/purchase/ReqActionBenefit":
+			n, e := strconv.ParseUint(f.Get("action_inst_id"), 10, 32)
+			if e != nil || len(f) != 6 || !f.Has("action_code") {
+				send(2, nil)
+				return
+			}
+			err = updateOffers(store, r, func(b *offerBook) error {
+				var e error
+				result, e = b.benefit(uint32(n), f.Get("action_code"))
+				return e
+			})
+		default:
+			send(2, nil)
+			return
+		}
+		if errors.Is(err, invalidOffer) {
+			send(2001, nil)
+			return
+		}
+		if err != nil {
+			send(6, nil)
+			return
+		}
+		send(1, result)
+	}
+}

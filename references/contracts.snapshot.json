@@ -1,0 +1,1124 @@
+{
+  "operations": [
+    {
+      "path": "/abyss/Complete",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/abyss/GetHelperList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/abyss/Reset",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/abyss/Start",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/account/ConfirmNickname",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/account/Unbind",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/account/Unregister",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/achievement/GetInstList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/achievement/Reward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/BattleComplete",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/BattleStart",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/Enter",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/FindRival",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/GetDefenseList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/GetFriendRankList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/GetGlobalRankList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/GetMyRank",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/PrevSeasonRanking",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/RefreshRival",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/SaveComment",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/arena/WeeklyReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/card_handler/EquipGem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/card_handler/LevelUpEquipment",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/card_handler/RankUpEquipment",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/card_handler/SetLeader",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/card_handler/ToggleLock",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/dailyquest/GetInstList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/dailyquest/GetRefList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/dailyquest/RequestReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/episode/GetLog",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/episode/Read",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/episode/Reward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/explore/Begin",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/explore/End",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/explore/Entrust",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/explore/GetInst",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/explore/GetRef",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/explore/Reset",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/explore/Retry",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/explore/Reward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/fishing/Begin",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/fishing/EndWithSell",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/fishing/GetFishingPool",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/fishing/GetInven",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/fishing/GetPriceRef",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/fishing/GetRecord",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/fishing/SellFish",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gacha_period/DrawGacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gacha_period/GetInst",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gem/DailyFreeGacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gem/LevelUp",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gem/MileageGacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gem/PaidGacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gem/Sell",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Apply",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Appoint",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Banish",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/CancelApplication",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/ConfirmApplication",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/ConfirmInvitation",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/DeleteNotifications",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Donate",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Found",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/GetApplicants",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/GetChattingLog",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/GetDetailInfo",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/GetFuelRequests",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/GetNotifications",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/GetRanking",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/GetRecommendations",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/GetUserGuilds",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Invite",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Leave",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/ReadNotifications",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/ReceiveContributionReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Search",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/SupportFuel",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/guild/Update",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/CombatBegin",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/CombatCancel",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/CombatEnd",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/CombatReady",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/DeployDefender",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetCampClearPointLog",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetCampDetail",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetDefenderList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetInst",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetRef",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetRegisteredMemberList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetResult",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetStrategy",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/GetSummaryInfo",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/OccupyDefender",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/RegisterConfirm",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/RegisterPending",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/ToggleAutoRegister",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gvg/UpdateStrategy",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gym/Awaken",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gym/AwakenOvercome",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gym/LevelUp",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gym/MultiSkillUp",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gym/Overcome",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gym/RankUp",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gym/RankUpBundle",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/gym/SkillUp",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/launcher/GetBaseInfo",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/linearquest/Reward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/Enter",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetAbyss",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetCardBook",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetCardInven",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetFrontbanner",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetGachaMileage",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetGemGachaInfo",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetGemInven",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetGuildInfo",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetItemInven",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetMissionInst",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetNotiInfo",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetShopInst",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetSkinInst",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/GetWeather",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/RefreshUserData",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/lobby/V2_GetSupplyInst",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/message/Archive",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/message/GetReceivedList",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/message/GetSentList",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/message/GetUnreadCount",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/message/Read",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/message/RemoveReceived",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/message/RemoveSent",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/message/Send",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/message/TakeAttachment",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/mirage/End",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mirage/GetFriendInfo",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mirage/GetInfo",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mirage/GetNextFloor",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mirage/RegisterDeck",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mirage/Revive",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mirage/Reward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mission/Complete",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mission/EndEntrust",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mission/Entrust",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mission/EntrustByIAP",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mission/RefreshEntrust",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mission/ReqAchieveReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mission/SkipEntrust",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/mission/Start",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/push/GetOption",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/push/SetOption",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/pv_account/get_token",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/pv_account/register_push_token",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/pv_tracker/MarkAP",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/pv_tracker/RecordPerformance",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/random_box/Reward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/random_box/RewardList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetAbyss",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetArea",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetBattle",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCard",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCardAwaken",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCardBook",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCardChain",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCardEnhancePrice",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCardEquipmentLevelUpPrice",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCardEquipmentRankUpPrice",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCardOvercome",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetCardRankUp",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetDailyFreeGemGacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetDialog",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetExtra",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGemCombinationEffect",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGemDisassemblePrice",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGemLevelUpPrice",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGemSellPrice",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGuildContributionPoints",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGuildContributionReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGuildLevelBenefits",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGuildLevelBenefitsStr",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetGuildPrices",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetItem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetLevel",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetMileageGemGacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetMonster",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetNpc",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetPaidGemGacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetScenario",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetShop",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetSkinRef",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetStage",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/GetTargetStageMonster",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/reference/V2_GetSupply",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/relation/Block",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/BlockList",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/FriendReqAccept",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/FriendReqCancel",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/FriendReqReject",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/FriendRequest",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/FriendSearch",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetFriendReceivedCount",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetInvitationCnt",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetLikeCnt",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetList",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetRecommendInfo",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetRecommendRewardRefList",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetSuggestedFriendList",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetTargetUserInfo",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/GetTargetUserInfoWithAI",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/RequestAcceptInvitation",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/RequestInvite",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/RequestRecommend",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/RequestUserReport",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/SendFriendInviteMsg",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/ToggleLike",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/Unblock",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/relation/Unfriend",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/roulette/DrawRoulette",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/roulette/GetInstance",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/roulette/GetReference",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/scenario/GetList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/scenario/Read",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/scenario/ReqReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/scheduler/RefreshFuel",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shared_secret/Exchange",
+      "responsibility": "shared_transport"
+    },
+    {
+      "path": "/shop/BuyGlobalItem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/BuyHotDealItem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/BuyHotDealRequirementItem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/BuyItem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/GachaEvent",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/GachaGeneral",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/GachaPremium",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/GachaSpecificList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/GetGachaEventRef2",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/GetHotDealDetail",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/GetHotDealRequirement",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/GetHotDealSummaryList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/IAPAchieveReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/PieceExchange",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/Refresh",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/Reset",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/RewardGachaMileage",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/SellCard",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/shop/SellItem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/skin/Buy",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/skin/Gacha",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/skin/PutOn",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/skin/Seen",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/supply/ActivityReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/supply/AttendProgressReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/supply/AttendReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/supply/LoginBonusNewbieReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/supply/LoginBonusReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/supply/Refresh",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/supply/RefreshSpecialList",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/supply/SpecialListReward",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/tuto/Clear",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/tuto/Reset",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/v2/account/BindSNS",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/v2/account/Login",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/v2/account/RegisterGuest",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/v2/purchase/IAPVerify",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/v2/purchase/ReqActionBenefit",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/v2/purchase/ReqActionRef",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/v2/purchase/ReqIAPRef",
+      "responsibility": "pv_platform"
+    },
+    {
+      "path": "/world/ConfirmPMKey",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/FinishAd",
+      "responsibility": "mixed_unresolved"
+    },
+    {
+      "path": "/world/GetFriendMissionRecord",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/GetFriendlyBattleInfo",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/GetIapMainIcon",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/GetUserDetail",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/RefreshInven",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/RefreshPMKey",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/ReportCombatAbusing",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/SetDeck",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/UpdateReviewState",
+      "responsibility": "mixed_unresolved"
+    },
+    {
+      "path": "/world/UseItem",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/UseVIPTicket",
+      "responsibility": "blustone_game"
+    },
+    {
+      "path": "/world/WatchAd",
+      "responsibility": "mixed_unresolved"
+    }
+  ]
+}

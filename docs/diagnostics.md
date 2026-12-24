@@ -1,0 +1,84 @@
+# Fixture World diagnostics
+
+Both listeners emit one JSON `world_request` event on completion. There is no
+sampling or retry deduplication. Request IDs are random per attempt and returned
+in `X-World-Request-ID`. Timestamps record completion. Use elapsed_ms to
+estimate start time. The IDs do not identify players or link separate attempts.
+
+## Capture the manifest experiment
+
+Keep port 8100 behind the content gateway. Forward **all** matching paths to
+that listener with caching, negative caching, redirects and rewrites disabled.
+The lab Caddyfile does this for reslist prefixes, .list, .manifest and .pkg
+suffixes, including case variants and nested names. Only the exact root
+/reslist_28010.list serves the ten-byte header. The legacy version stays 404.
+
+A manifest event gives the filename, revision when numeric, known flag, root
+flag, method, range, HTTP status, body bytes written, elapsed time and completion
+state. A repeated request gets its own event. HEAD reports zero body bytes.
+An unexpected single range can produce 416. A successful write cannot prove
+that the device applied a resource or even received the response.
+
+Collect the current lab container's Docker logs before rotation or recreation.
+Run from the repository root in PowerShell. For integrated mode add
+`-f compose.integrated.yaml` after `docker compose`.
+
+```powershell
+$events = docker compose logs --since 30m --no-log-prefix --no-color fixture-world
+$events | python tools/request_report.py
+$events | python tools/request_report.py --manifests | Set-Content -Encoding utf8 .local/manifest-attempts.jsonl
+```
+
+The summary groups filename, path fingerprint and status, counts failures and
+calculates p95 latency per request type. The JSON Lines export preserves every
+manifest attempt in input order. Compare clean, returning 28010 and returning
+1634804 runs in separate windows. Record the first failed operation after each
+404 and whether the next startup stage succeeds. Avoid inferring that adjacent
+requests on a shared server came from one client.
+
+## Read game failures
+
+Check result_code even for HTTP 200. Code 1 indicates success. Review failure
+for credential, PV availability, friend lookup and save transaction failures.
+A rejected operation can include a fixed game-rule reason. Unknown operations
+return 501. See validation_ms for the combined credential and context calls,
+transaction_ms for the local save and gameplay work, and elapsed_ms for total
+handler time. Tutorial fields describe attempts. Verify result_code before
+counting progress. Readiness, mail, summaries and content use separate kinds.
+
+## Optional shared Grafana and Loki
+
+1. Use [the shared overlay](../compose.analytics.shared.yaml) with either
+   base Compose file. Set MONITORING_NETWORK, WORLD_LOKI_PUSH_URL and DOCKER_GID
+   for the existing private monitoring network. The collector needs the Docker
+   socket. Treat that permission as privileged even when mounted read-only.
+2. Review the combined configuration before enabling the analytics profile.
+   For example, run `docker compose -f compose.integrated.yaml -f compose.analytics.shared.yaml --profile analytics config --quiet`.
+   Apply both files together with the profile when starting the pilot. This
+   labels Fixture World and starts world-alloy. Avoid a second collector for
+   the same container.
+3. Import [the dashboard](../analytics/fixture-world.json) in Grafana, selecting
+   the shared Loki data source. The dashboard includes traffic, application
+   failures, slow responses, tutorial activity, callbacks and raw manifest
+   events. Filter by instance in Explore when comparing deployments.
+4. Confirm collection by requesting a unique, nonexistent manifest once.
+   Verify its 404 and request ID in Docker and Loki. Check the current header
+   separately. A zero dashboard count alone never establishes reachability.
+
+```logql
+{job="blustone-fixture-world",service_name="fixture-world"} |= `"kind":"manifest"` | json | known="false"
+```
+
+Keep filenames and request IDs out of indexed labels. Filenames are limited
+to 128 ASCII letters, digits, periods, underscores and hyphens. Other names
+are redacted with a stable truncated SHA-256 path fingerprint. Only conventional
+single byte ranges are retained. The recorder omits IPs, query strings, form
+values, cookies, user agents, credentials and response bodies. Treat paths
+as untrusted and keep reports private. Docker rotation caps lab logs at two
+5 MB files and integrated logs at four 10 MB files. Shared Loki retention
+is controlled by its operator.
+
+Requests satisfied from device or edge caches, blocked upstream, routed to
+another service, or interrupted by process termination before completion can
+be absent. Grafana log views also have row limits. Preserve the local export
+for experiments. This instrumentation covers the World boundary only.
