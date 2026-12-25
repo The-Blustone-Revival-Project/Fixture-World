@@ -2,6 +2,7 @@
 package world
 
 import (
+	"bluestone-fixture-world/internal/npc"
 	"encoding/json"
 	"net/url"
 	"slices"
@@ -9,16 +10,16 @@ import (
 	"unicode/utf8"
 )
 
-// The two guilds are local to the caller. Their leaders are the same display
-// identities as the PV contacts. No other real account or save is queried.
+// Guild membership is local to the caller. The two captains use stable PV
+// identities. Their hunters and battle stats come from the fixture.
 type guildRow struct {
 	ID, Kind                          int
 	Name, Leader, Emblem, Description string
 }
 
 var guilds = []guildRow{
-	{11, 1, "Snow Patrol", "Aurora", "GD_IMG_1", "Explore the Snowfields together."},
-	{12, 2, "North Star", "Birch", "GD_IMG_2", "Apply to our expedition team."},
+	{11, 1, "Snow Patrol", npc.Aurora, "GD_IMG_1", "Explore the Snowfields together."},
+	{12, 2, "North Star", npc.Birch, "GD_IMG_2", "Apply to our expedition team."},
 }
 
 type Membership struct {
@@ -89,7 +90,7 @@ func (p *Player) guildLeader(g guildRow) uint32 {
 		return p.PVID
 	}
 	id := uint32(2)
-	if g.Leader == "Birch" {
+	if g.ID == 12 {
 		id = 3
 	}
 	if id == p.PVID {

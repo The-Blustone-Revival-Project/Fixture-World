@@ -13,7 +13,7 @@ func TestFixtureBlitzPortraits(t *testing.T) {
 	g := fixtureContacts{Owner: 810001, NextID: 100}
 	code, v := g.run("GetTargetUserInfo", map[string][]string{"list": {`[810001,810101,810102,810020,810021]`}}, "Guest", "", 100)
 	rows := v.(profile)["list"].([]profile)
-	if code != 1 || len(rows) != 3 || rows[0]["nick_name"] != "Guest" || rows[1]["nick_name"] != "Ranger01" || rows[2]["nick_name"] != "Ranger20" || len(g.People) != 0 {
+	if code != 1 || len(rows) != 3 || rows[0]["nick_name"] != "Guest" || rows[1]["nick_name"] != "[NPC]Ranger01" || rows[2]["nick_name"] != "[NPC]Ranger20" || len(g.People) != 0 {
 		t.Fatal("private portraits")
 	}
 }
@@ -60,8 +60,8 @@ func TestFixtureRecommend(t *testing.T) {
 		now     int64
 		code    int
 	}{
-		{"Aurora", false, 101, 2001}, {"Aurora", true, 99, 2001}, {"Aurora", true, 100 + 14*86400, 2001},
-		{"Other", true, 101, 2001}, {"Aurora", true, 100 + 14*86400 - 1, 1}, {"Birch", true, 101, 2001},
+		{"[NPC]Aurora", false, 101, 2001}, {"[NPC]Aurora", true, 99, 2001}, {"[NPC]Aurora", true, 100 + 14*86400, 2001},
+		{"Other", true, 101, 2001}, {"[NPC]Aurora", true, 100 + 14*86400 - 1, 1}, {"[NPC]Birch", true, 101, 2001},
 	} {
 		if code, _ := g.recommend(tc.name, tc.cleared, 100, tc.now); code != tc.code {
 			t.Fatal(tc, code)
@@ -174,7 +174,7 @@ func TestFixtureGuildPortraits(t *testing.T) {
 			t.Fatal(code)
 		}
 		rows := reply.(profile)["list"].([]profile)
-		if len(rows) != 2 || rows[0]["nick_name"] != "Cedar" || rows[1]["nick_name"] != "Flint" || g.Opened != 0 {
+		if len(rows) != 2 || rows[0]["nick_name"] != "[NPC]Cedar" || rows[1]["nick_name"] != "[NPC]Flint" || g.Opened != 0 {
 			t.Fatal("guild portrait projection")
 		}
 	}

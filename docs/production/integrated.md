@@ -49,6 +49,84 @@ world-context, world-scoped validation and mail callbacks.
    Keep a single World writer. Back up the entire database including
    pv_mail_grants. Never switch a lab database into the integrated service.
 
+## Frozen NPC accounts
+
+Provision the integrated roster **once per Platform-V database**, before
+opening the world to players. The isolated lab supplies its own contacts.
+Use a dedicated test platform if fictional accounts should stay out of
+other worlds' player searches. PV's social directory is platform-wide.
+
+| PVID | PV nickname | Role |
+| --- | --- | --- |
+| 2 | `[NPC]Aurora` | Snow Patrol leader |
+| 3 | `[NPC]Birch` | North Star leader |
+| 5, 6 | `[NPC]Cedar`, `[NPC]Flint` | Guild applicants |
+| 810001–810020 | `[NPC]Ranger01` through `[NPC]Ranger20` | Guild Blitz roster |
+
+The guild screen asks PV for the member IDs returned by the world.
+These ordinary frozen accounts provide nicknames and PV's default portrait.
+Only the tagged names are claimed. Existing nickname filters still apply.
+Likes, blocking and friend requests follow normal PV rules. Requests remain
+pending until cancelled or otherwise removed. No bot accepts them. Never
+unfreeze or link these identities. They receive no login token, visit,
+activity record or world save. Raw account totals include them.
+
+### Build the one-time tool
+
+The **PV operator** runs this step. Keep the platform database and storage
+key on the trusted host. Never give either to a world owner or mount them
+in the game container. Use a disposable source copy of the exact PV revision
+running on that host. The command reuses PV's own storage and nickname code.
+Tested with Platform-V `12dc320` and Go 1.27.4. Recheck the schema when upgrading.
+
+From the Fixture World root, with a sibling Platform-V clone and a POSIX shell:
+
+```sh
+set -eu
+work=$(mktemp -d)
+git -C ../platformv archive 12dc320 > "$work/pv.tar"
+tar -xf "$work/pv.tar" -C "$work"
+mkdir "$work/cmd/fixture-npcs" "$work/internal/fixturenpc"
+cp internal/npc/roster.go "$work/internal/fixturenpc/"
+cp integration/npc-accounts/main.go.txt "$work/cmd/fixture-npcs/main.go"
+cp integration/npc-accounts/main_test.go.txt "$work/cmd/fixture-npcs/main_test.go"
+(cd "$work" && go test -count=1 ./cmd/fixture-npcs &&
+  CGO_ENABLED=0 go build -trimpath -o fixture-npcs ./cmd/fixture-npcs)
+```
+
+### Provision and verify
+
+Initialize both databases with the matching services first. Keep player
+traffic off during initial setup. Take a consistent backup. Run the binary
+on the PV host under the database owner's UID. It needs read access to the
+world database for the collision check. When hosting separately, coordinate
+a check against an up-to-date, access-controlled copy on the trusted host.
+Substitute your local paths.
+
+```sh
+set -- -db /path/to/accounts.db -world-db /path/to/world.db
+"$work/fixture-npcs" "$@"
+# Review the counts before the write. A fresh installation should have 24 missing.
+"$work/fixture-npcs" "$@" -key-file /path/to/accounts-storage.key -apply
+"$work/fixture-npcs" "$@"
+```
+
+Expect 24 existing and zero missing after the write. A conflicting name,
+reserved ID, or existing world save stops provisioning. Never reclaim an
+erased ID or overwrite a player. Resolve collisions in the source roster
+and all corresponding game references first. The tool inserts all missing
+accounts in one transaction and verifies frozen state through PV's account
+reader. Repeating it preserves existing accounts and their social data.
+
+Set `WORLD_NPC_PROFILES=true` for the game container after verification.
+Recreate Fixture World and check Snow Patrol's details, leader portrait
+and hunter list before joining. This switch enables the fixed NPC hunter
+details in integrated mode. It never grants access to a player's save.
+Rangers appear in the active Blitz field. Ordinary friend progress still
+requires a PV-approved friendship and a save in the same world. To roll
+back the world, disable the flag and revert its image. Leave the PV
+identities frozen so existing references continue to resolve.
+
 ## Boundaries to test before release
 
 Each request validates credentials and reads world-context. No X-Fixture
@@ -56,7 +134,8 @@ extensions or local display socket are used. The lobby uses PV VIP and
 the local free balance. The lab purchase probe and local VIP tickets are
 disabled. Platform Manda stays off. Supply rewards do not award platform VIP.
 
-Friend detail and progress show only eligible friends with existing saves.
+Player detail and progress show only eligible friends with existing saves.
+The frozen NPC roster has its own read-only hunter details.
 The mission list uses the fallback photo. NPCs, guilds, arena and multiplayer
 simulations remain fixtures. The only supported mailbox item is
 `local_ap_coupon`. Unknown items and absent saves fail without a receipt.

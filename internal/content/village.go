@@ -2,6 +2,7 @@
 package content
 
 import (
+	"bluestone-fixture-world/internal/npc"
 	_ "embed"
 	"html/template"
 	"log/slog"
@@ -21,9 +22,9 @@ var villagePages = []bulletin{
 		{"Area 37", "A gift for a friend", "Check the silver chest in the fourth region for a Veteran ticket. Choose a friend in Manage Friends to give it away."},
 	}},
 	{"forums", "Village forums", "Read-only posts from local practice captains.", []story{
-		{"Birch · Team building", "Where can I try a new lineup?", "Open Manage Friends and choose a friend. Friendly battles let you practice against their lineup without changing Fight Club rank."},
-		{"Aurora · Equipment", "Where do gems go?", "Visit Mine to find gems. Pick a hunter and review the equipment slots before using the Forge."},
-		{"Birch · Recruitment", "What are traces for?", "Open Recruit and look for the trace collection. Check how many traces you have for a hunter before you exchange them."},
+		{npc.Birch + " · Team building", "Where can I try a new lineup?", "Open Manage Friends and choose a friend. Friendly battles let you practice against their lineup without changing Fight Club rank."},
+		{npc.Aurora + " · Equipment", "Where do gems go?", "Visit Mine to find gems. Pick a hunter and review the equipment slots before using the Forge."},
+		{npc.Birch + " · Recruitment", "What are traces for?", "Open Recruit and look for the trace collection. Check how many traces you have for a hunter before you exchange them."},
 	}},
 	{"tips", "Captain’s tips", "Short guides for your next expedition.", []story{
 		{"01 · Fuel", "Dispatch a team", "Select a cleared area and choose your number of runs. The dispatch reserves fuel. Return after the timer finishes to collect the rewards."},

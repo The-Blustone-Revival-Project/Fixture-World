@@ -16,6 +16,7 @@ import (
 )
 
 type Identity struct {
+	NPCProfiles bool               `json:"-"`
 	VIP         *uint32            `json:"-"`
 	PeerVIP     map[uint32]uint32  `json:"-"`
 	Peers       map[uint32]*Player `json:"-"`

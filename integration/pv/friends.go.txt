@@ -202,7 +202,7 @@ func (g *fixtureContacts) open(now int64) {
 		return
 	}
 	g.Opened = now
-	for i, name := range []string{"Aurora", "Birch"} {
+	for i, name := range []string{"[NPC]Aurora", "[NPC]Birch"} {
 		id := uint32(i + 2)
 		if id == g.Owner {
 			id = 4
@@ -316,7 +316,7 @@ func (g *fixtureContacts) run(op string, f url.Values, name, avatar string, now 
 					slotID -= 100
 				}
 				if slotID >= 810001 && slotID <= 810020 {
-					rows = append(rows, person{ID: id, Name: fmt.Sprintf("Ranger%02d", slotID-810000)}.view(g.Opened, now))
+					rows = append(rows, person{ID: id, Name: fmt.Sprintf("[NPC]Ranger%02d", slotID-810000)}.view(g.Opened, now))
 					continue
 				}
 				// Private Guild Bar candidates are portraits, not new accounts.
@@ -325,7 +325,7 @@ func (g *fixtureContacts) run(op string, f url.Values, name, avatar string, now 
 					if slot == 7 {
 						slot = g.Owner
 					}
-					rows = append(rows, person{ID: id, Name: []string{"Cedar", "Flint"}[slot-5]}.view(g.Opened, now))
+					rows = append(rows, person{ID: id, Name: []string{"[NPC]Cedar", "[NPC]Flint"}[slot-5]}.view(g.Opened, now))
 					continue
 				}
 				if p := g.lookup(id); p != nil && !p.Blocked {

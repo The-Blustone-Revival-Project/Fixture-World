@@ -67,6 +67,32 @@ func TestIntegratedSession(t *testing.T) {
 	}
 }
 
+func TestFrozenNPCDetails(t *testing.T) {
+	p := &Player{PVID: 42}
+	var vip uint32
+	who := Identity{VIP: &vip, PeerVIP: map[uint32]uint32{44: 9}}
+	get := func() []Object {
+		form := url.Values{"list": {"[1,2,2,3,4,5,6,7,44,810001,810101]"}}
+		return p.route("/world/GetUserDetail", form, who, 0).Data.([]Object)
+	}
+	if len(get()) != 0 {
+		t.Fatal("unconfigured world supplied fixture profiles")
+	}
+	who.NPCProfiles = true
+	rows := get()
+	if len(rows) != 4 || rows[0]["pvid"] != uint32(2) || rows[3]["pvid"] != uint32(6) {
+		t.Fatal("unexpected guild projection", rows)
+	}
+	p.Guild.Blitz.Field = &blitzField{Joined: 100}
+	if rows = get(); len(rows) != 5 || rows[4]["pvid"] != uint32(810001) {
+		t.Fatal("missing active Ranger")
+	}
+	who.PeerVIP[2] = 0
+	if rows = get(); len(rows) != 4 || rows[0]["pvid"] != uint32(3) {
+		t.Fatal("missing friend save was replaced by NPC")
+	}
+}
+
 func TestPrivateWorldCallbacks(t *testing.T) {
 	s, e := Open(filepath.Join(t.TempDir(), "world.db"), time.Now)
 	if e != nil {

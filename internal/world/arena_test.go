@@ -65,7 +65,7 @@ func TestFightClub(t *testing.T) {
 	}
 	first := records[0].(Object)
 	practice := first["defense"].(Object)
-	if practice["is_friendship"] != float64(1) || practice["delta_rating_point"] != float64(0) || first["battle"].(Object)["pvid"] != float64(3) || first["nickname"] != "Birch" || practice["nickname"] != nil {
+	if practice["is_friendship"] != float64(1) || practice["delta_rating_point"] != float64(0) || first["battle"].(Object)["pvid"] != float64(3) || first["nickname"] != "[NPC]Birch" || practice["nickname"] != nil {
 		t.Fatal("invalid spar")
 	}
 	nested := Object{}

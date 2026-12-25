@@ -38,7 +38,7 @@ func TestFriendProgress(t *testing.T) {
 		t.Fatal("invalid mission record")
 	}
 	rival := call(t, s, practice, id, 1, "target_pvid", "3").(Object)["rival"].(Object)
-	if rival["nickname"] != "Birch" || rival["deck"].(Object)["inst_1"].(Object)["inst_id"] != float64(9000000002) {
+	if rival["nickname"] != "[NPC]Birch" || rival["deck"].(Object)["inst_1"].(Object)["inst_id"] != float64(9000000002) {
 		t.Fatal("private defense")
 	}
 	call(t, s, practice, id, 2001, "target_pvid", "89")
@@ -47,7 +47,7 @@ func TestFriendProgress(t *testing.T) {
 	}
 	for i := 0; i < 2; i++ {
 		reply := spar(1).(Object)
-		if reply["user"].(Object)["bp"] != float64(10) || reply["arena"].(Object)["combat_info"].(Object)["nickname"] != "Birch" {
+		if reply["user"].(Object)["bp"] != float64(10) || reply["arena"].(Object)["combat_info"].(Object)["nickname"] != "[NPC]Birch" {
 			t.Fatal("friendly match charged or wrong target")
 		}
 	}
@@ -60,7 +60,7 @@ func TestFriendProgress(t *testing.T) {
 		winStage(t, s, id, i)
 	}
 	floor := func() []any { return call(t, s, floors, id, 1).([]any) }
-	if len(floor()) != 1 || floor()[0].(Object)["nick_list"].([]any)[0] != "Birch" {
+	if len(floor()) != 1 || floor()[0].(Object)["nick_list"].([]any)[0] != "[NPC]Birch" {
 		t.Fatal("wrong floor")
 	}
 	helper := func(leader string, code int) Object {
@@ -91,7 +91,7 @@ func TestFriendProgress(t *testing.T) {
 	if len(used()) != 1 || used()[0] != float64(4) {
 		t.Fatal("search helper not recorded")
 	}
-	if len(floor()) != 1 || floor()[0].(Object)["nick_list"].([]any)[0] != "Aurora" {
+	if len(floor()) != 1 || floor()[0].(Object)["nick_list"].([]any)[0] != "[NPC]Aurora" {
 		t.Fatal("collision")
 	}
 	accepted = nil

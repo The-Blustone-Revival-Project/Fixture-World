@@ -31,6 +31,7 @@ type Integration struct {
 	origin, identity string
 	client           *http.Client
 	admit            bool
+	npcProfiles      bool
 	TLS              *tls.Config
 }
 
@@ -74,8 +75,9 @@ func NewIntegration(s *Store, dir string) (*Integration, error) {
 	return &Integration{
 		store: s, world: int32(id), origin: origin, client: client,
 		transport: transport, identity: identity,
-		admit: os.Getenv("WORLD_ADMIT_PLAYERS") == "true",
-		TLS:   callbackTLS(pair, ca),
+		admit:       os.Getenv("WORLD_ADMIT_PLAYERS") == "true",
+		npcProfiles: os.Getenv("WORLD_NPC_PROFILES") == "true",
+		TLS:         callbackTLS(pair, ca),
 	}, nil
 }
 
@@ -131,7 +133,7 @@ func (i *Integration) Validate(ctx context.Context, id uint32, otp string) (Iden
 	} else if e != nil || data.World != i.world || data.PVID != id || data.VIP == nil || data.Friends == nil {
 		return Identity{}, unavailable
 	}
-	out := Identity{Valid: true, PVID: id, Name: who.Name, Profile: who.Profile, VIP: data.VIP, PeerVIP: data.Friends}
+	out := Identity{Valid: true, PVID: id, Name: who.Name, Profile: who.Profile, VIP: data.VIP, PeerVIP: data.Friends, NPCProfiles: i.npcProfiles}
 	for peer := range data.Friends {
 		out.Friends = append(out.Friends, peer)
 	}

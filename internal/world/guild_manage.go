@@ -10,7 +10,7 @@ import (
 )
 
 // NPC applicants and invitation targets are private to the founding guest.
-// These reserved portrait slots never identify other PV accounts.
+// Integrated deployments provision frozen portraits at the two primary IDs.
 func (p *Player) guildPeer(index uint32) uint32 {
 	if p.PVID == index+5 {
 		return 7

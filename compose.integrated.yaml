@@ -11,6 +11,8 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       WORLD_ID: "1"
+      # Enable only after provisioning the frozen PV roster (docs/production).
+      WORLD_NPC_PROFILES: "${WORLD_NPC_PROFILES:-false}"
       WORLD_PV_ORIGIN: ${WORLD_PV_ORIGIN:-https://accounts:8091}
       WORLD_PV_IDENTITY: ${WORLD_PV_IDENTITY:-spiffe://example.invalid/pv-mail}
       WORLD_TRANSPORT_IDENTITY: ${WORLD_TRANSPORT_IDENTITY:-spiffe://example.invalid/transport-game}

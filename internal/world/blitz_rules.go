@@ -2,6 +2,7 @@
 package world
 
 import (
+	"bluestone-fixture-world/internal/npc"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -157,11 +158,12 @@ func (p *Player) blitzMembers(guild int) []blitzPeer {
 	peers := make([]blitzPeer, count)
 	for i := range peers {
 		slot := (guild-11)*10 + i + 1
-		id := uint32(810000 + slot)
+		id := npc.FirstRanger + uint32(slot-1)
+		name := npc.Name(id)
 		if id == p.PVID {
 			id += 100
 		}
-		peers[i] = blitzPeer{id, fmt.Sprintf("Ranger%02d", slot)}
+		peers[i] = blitzPeer{id, name}
 	}
 	return peers
 }

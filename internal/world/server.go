@@ -3,6 +3,7 @@ package world
 
 import (
 	"bluestone-fixture-world/internal/diagnostics"
+	"bluestone-fixture-world/internal/npc"
 	"context"
 	"encoding/json"
 	"errors"
@@ -561,13 +562,18 @@ func (p *Player) route(path string, f url.Values, who Identity, now int64) Reply
 			if who.Peers[id] != nil {
 				target = who.Peers[id]
 			} else if id != p.PVID {
-				if _, real := who.PeerVIP[id]; real || who.VIP != nil {
+				// A missing real friend save must never fall back to a fixture.
+				// Opt in only after reserving the roster on the connected PV.
+				if _, real := who.PeerVIP[id]; real {
+					continue
+				}
+				if who.VIP != nil && (!who.NPCProfiles || npc.Name(id) == "") {
 					continue
 				}
 				if id > 3 && !(id == 4 && (p.PVID == 2 || p.PVID == 3)) && id != p.guildPeer(0) && id != p.guildPeer(1) && p.blitzGuild(id) == 0 {
 					continue
 				}
-				// The Post Office and private NPCs never look up a player's save.
+				// Only the lab has a Post Office and alternate collision IDs.
 				target = p.localHunter(id)
 			}
 			row := Object{"pvid": target.PVID, "group_exp": target.XP, "vip_exp": target.Supply.veteranXP(), "league_level": 0, "rating_point": 0, "awake": 0, "stage_id": stageID(max(1, len(target.Stars))), "prev_rank": 0, "win_message": "", "lose_message": ""}

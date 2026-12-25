@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-only
+
+// Build inside a disposable copy of the matching Platform-V checkout.
+// This command is an operator tool. It is never linked into either service.
+package main
+
+import (
+	npc "blustone-platformv/internal/fixturenpc"
+	"blustone-platformv/internal/nicknames"
+	"blustone-platformv/internal/storage"
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+const app = "_SR"
+const source = "fixture-world-npc-v1"
+
+func main() {
+	db := flag.String("db", "", "existing Platform-V accounts.db")
+	world := flag.String("world-db", "", "existing Fixture World world.db")
+	key := flag.String("key-file", "", "PV storage key file, required only with -apply")
+	apply := flag.Bool("apply", false, "create missing identities in one transaction")
+	flag.Parse()
+	if err := run(*db, *world, *key, *apply); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// Refuse to create a new DB on a mistyped path. The default mode needs no secrets.
+func readOnly(path string) (*sql.DB, error) {
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() == 0 || strings.ContainsAny(path, "?#%") {
+		return nil, errors.New("expected an existing SQLite file")
+	}
+	return sql.Open("sqlite", "file:"+filepath.ToSlash(path)+"?mode=ro")
+}
+
+func run(path, world, keyFile string, apply bool) error {
+	w, err := readOnly(world)
+	if err != nil {
+		return fmt.Errorf("world preflight: %w", err)
+	}
+	defer w.Close()
+	for _, id := range npc.IDs() {
+		var used bool
+		if err = w.QueryRow("SELECT EXISTS(SELECT 1 FROM players WHERE pvid=?)", id).Scan(&used); err != nil {
+			return err
+		}
+		if used {
+			return fmt.Errorf("PVID %d has a world save. Stop and investigate", id)
+		}
+	}
+	db, err := readOnly(path)
+	if err != nil {
+		return fmt.Errorf("PV preflight: %w", err)
+	}
+	defer db.Close()
+	var initialized bool
+	if e := db.QueryRow("SELECT EXISTS(SELECT 1 FROM settings WHERE name='key_check')").Scan(&initialized); e != nil || !initialized {
+		return errors.New("expected an initialized PV database")
+	}
+	var other bool
+	if e := db.QueryRow("SELECT EXISTS(SELECT 1 FROM accounts WHERE app_code<>?)", app).Scan(&other); e != nil || other {
+		return errors.New("expected a dedicated _SR database")
+	}
+	pending, err := missing(db)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Roster %d, existing %d, missing %d\n", len(npc.IDs()), len(npc.IDs())-len(pending), len(pending))
+	if !apply {
+		return nil
+	}
+	key, err := os.ReadFile(keyFile)
+	if err != nil {
+		return errors.New("cannot read PV storage key")
+	}
+	defer clear(key)
+	s, err := storage.Open(path, key)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	ctx := context.Background()
+	n, err := seed(ctx, s)
+	if err != nil {
+		return err
+	}
+	for _, id := range npc.IDs() {
+		r, e := s.Lookup(ctx, id)
+		if e != nil || !r.Frozen || r.ResumeAt != nil || r.OTP != "" || r.OTPExpiresAt.Unix() != 0 || r.Account.Nickname != npc.Name(id) {
+			return fmt.Errorf("post-commit identity check failed for %d", id)
+		}
+	}
+	fmt.Printf("Created %d. Verified %d frozen identities with empty expired OTPs.\n", n, len(npc.IDs()))
+	return nil
+}
+
+type reader interface{ QueryRow(string, ...any) *sql.Row }
+
+// Never take over a guest, reuse an erased ID, rename an existing account,
+// or re-freeze one that an operator has changed.
+func missing(db reader) ([]uint32, error) {
+	var pending []uint32
+	for _, id := range npc.IDs() {
+		name := npc.Name(id)
+		k := nicknames.Key(name)
+		var exact, used bool
+		err := db.QueryRow(`SELECT
+          EXISTS(SELECT 1 FROM accounts a JOIN nickname_claims n USING(pvid) JOIN reserved_pvids USING(pvid)
+             WHERE pvid=? AND a.app_code=? AND a.nickname=? AND a.nickname_confirmed=1
+             AND n.name_key=? AND n.source=? AND a.frozen=1 AND a.resume_at IS NULL
+             AND a.otp_expires_at=0 AND a.otp_server_id=0),
+          EXISTS(SELECT 1 FROM reserved_pvids WHERE pvid=?) OR EXISTS(SELECT 1 FROM accounts WHERE pvid=?)
+             OR EXISTS(SELECT 1 FROM nickname_claims WHERE pvid=? OR name_key=?)
+             OR EXISTS(SELECT 1 FROM account_coverage WHERE pvid=?)
+             OR EXISTS(SELECT 1 FROM account_visits WHERE pvid=?)`,
+			id, app, name, k, source, id, id, id, k, id, id).Scan(&exact, &used)
+		if err != nil {
+			return nil, err
+		}
+		if exact {
+			continue
+		}
+		if used {
+			return nil, fmt.Errorf("conflict at PVID %d or nickname %s. No accounts overwritten", id, name)
+		}
+		pending = append(pending, id)
+	}
+	return pending, nil
+}
+
+func seed(ctx context.Context, s *storage.SQLite) (int, error) {
+	var created int
+	err := s.Transaction(ctx, func(tx *sql.Tx) error {
+		pending, err := missing(tx)
+		if err != nil {
+			return err
+		}
+		now := time.Now().UTC()
+		for _, id := range pending {
+			// No token is issued. Use random verifier bytes and PV's normal
+			// revoked OTP format. No player login, visit or activity is simulated.
+			var verifier [32]byte
+			rand.Read(verifier[:])
+			empty, err := s.EncryptEmptyOTP(app, id)
+			if err != nil {
+				return err
+			}
+			if _, err = tx.Exec("INSERT INTO reserved_pvids(pvid) VALUES(?)", id); err != nil {
+				return err
+			}
+			if _, err = tx.Exec(`INSERT INTO accounts(pvid,app_code,nickname,created_at,vs_hash,otp_cipher,otp_expires_at,frozen,resume_at)
+                VALUES(?,?,?,?,?,?,0,1,NULL)`, id, app, npc.Name(id), now.Unix(), verifier[:], empty); err != nil {
+				return err
+			}
+			if _, err = tx.Exec("INSERT INTO account_coverage(pvid,since) VALUES(?,?)", id, now.Unix()); err != nil {
+				return err
+			}
+			if err = s.RegisterNicknameTx(ctx, tx, id, npc.Name(id)); err != nil {
+				return err
+			}
+			if err = s.AssignNicknameTx(ctx, tx, id, npc.Name(id), true, source, "", now); err != nil {
+				return err
+			}
+			created++
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return created, nil
+}
