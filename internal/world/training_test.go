@@ -144,6 +144,108 @@ func TestRegularGym(t *testing.T) {
 	call(t, s, "/gym/SkillUp", 17, 2001, "target_inst_id", "3", "skill_idx", "1")
 }
 
+func TestRankUpWithPromotedTutorialRecruit(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "promoted.db")
+	s := server(t, db)
+	const id = 82
+	trainedParty(t, s, id)
+	for n := 6; n <= 25; n++ {
+		winStage(t, s, id, n)
+	}
+	// Remove the guided recruit from both formations. Raise this natural
+	// two-star hunter to three stars through the regular advancement path.
+	call(t, s, "/world/SetDeck", id, 1, "deck_info", `[{"type":1,"list":[1,2]},{"type":2,"list":[2,1]}]`)
+	var recruit, lower, other, last, sourceA, sourceB int
+	const gold = 100000
+	_, err := s.Store.apply(t.Context(), id, func(p *Player, now int64) Reply {
+		recruit = p.Recruit
+		p.card(recruit).XP = 2900
+		p.card(1).Rank, p.card(1).XP, p.Book[p.card(1).Ref] = 3, 2900, 3
+		p.Gold = gold
+		lower = p.issue("032", 2, 0, now)
+		other = p.issue("032", 3, 0, now)
+		last = p.issue("032", 3, 0, now)
+		sourceA = p.issue("032", 2, 0, now)
+		sourceB = p.issue("032", 2, 0, now)
+		return ok(nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rank := func(code, target int, ids ...int) Object {
+		t.Helper()
+		raw, _ := json.Marshal(ids)
+		return call(t, s, "/gym/RankUp", id, code, "target_inst_id", fmt.Sprint(target), "is_tuto", "0", "source_inst_list", string(raw)).(Object)
+	}
+	rank(1, recruit, sourceA, sourceB)
+	call(t, s, "/mirage/GetInfo", id, 1, "reset", "0")
+	register := func(member int) {
+		t.Helper()
+		call(t, s, "/mirage/RegisterDeck", id, 1, "inst_list", fmt.Sprintf("[%d]", member))
+	}
+	register(recruit)
+	rank(2001, 1, recruit) // Currently deployed in Mirage.
+	register(1)
+	for range 2 {
+		lock := call(t, s, "/card_handler/ToggleLock", id, 1, "target_inst_id", fmt.Sprint(recruit)).(Object)
+		if lock["lock"] == float64(1) {
+			rank(2001, 1, recruit)
+		}
+	}
+	rank(2001, 1, recruit, lower) // Same reference, wrong current rank.
+	rank(2001, 1, recruit, recruit)
+	before, err := saved(t.Context(), s.Store.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, enrolled := before.Mirage.HP[recruit]; !enrolled || before.card(recruit).Rank != 3 || before.availablePartner(recruit) || before.card(1).Promotions != 0 {
+		t.Fatal("expected an idle Mirage entry, intact and protected from automatic selection")
+	}
+	rank(1, 1, recruit)
+	s.Store.Close()
+	s = server(t, db)
+	rank(2001, 1, recruit)
+	p, err := saved(t.Context(), s.Store.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, enrolled := p.Mirage.HP[recruit]; enrolled || p.Recruit != 0 || p.card(recruit) != nil || p.card(lower) == nil || p.card(1).Promotions != 1 || p.Gold != before.Gold-s.training.prices.Rank[2] || p.Book["032"] != 3 {
+		t.Fatal("partial advancement did not persist exactly once")
+	}
+	rank(1, 1, other, last)
+	p, err = saved(t.Context(), s.Store.db, id)
+	if err != nil || p.card(1).Rank != 4 || p.card(1).Promotions != 0 || p.Gold != before.Gold-3*s.training.prices.Rank[2] {
+		t.Fatal("remaining partners did not complete advancement")
+	}
+}
+
+func TestLevelUpWithIdleMirageHunter(t *testing.T) {
+	s := server(t, filepath.Join(t.TempDir(), "idle.db"))
+	const id = 83
+	opening(t, s, id)
+	for n := 1; n <= 25; n++ {
+		winStage(t, s, id, n)
+	}
+	var target, source int
+	_, err := s.Store.apply(t.Context(), id, func(p *Player, now int64) Reply {
+		target = p.issue("032", 2, 0, now)
+		source = p.issue("017", 1, 0, now)
+		return ok(nil)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, s, "/mirage/GetInfo", id, 1, "reset", "0")
+	call(t, s, "/gym/LevelUp", id, 1, "target_inst_id", fmt.Sprint(target), "is_tuto", "0", "source_inst_list", fmt.Sprintf("[%d]", source))
+	p, err := saved(t.Context(), s.Store.db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, enrolled := p.Mirage.HP[source]; enrolled || p.card(source) != nil || p.card(target).XP != 100 || p.Mirage.HP[target] != 10000 {
+		t.Fatal("incorrectly updated Mirage roster or hunter inventory")
+	}
+}
+
 func TestGroupAdvancement(t *testing.T) {
 	for _, row := range []struct{ rank, count, cost int }{{1, 2, 2400}, {2, 1, 3400}} {
 		t.Run(fmt.Sprint(row.rank), func(t *testing.T) {

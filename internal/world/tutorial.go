@@ -59,7 +59,7 @@ func (p *Player) acknowledge(f url.Values, now int64) Reply {
 			return reject("recruitment order")
 		}
 		// Some entry paths make the guided draw before the visit ACK.
-		if step == 0 && p.Recruit == 0 {
+		if step == 0 && p.Recruit == 0 && !p.done(2, 1) {
 			p.Free += 30
 		}
 	case 4:

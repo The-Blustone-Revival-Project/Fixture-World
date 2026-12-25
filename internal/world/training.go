@@ -215,17 +215,30 @@ func (p *Player) spendMaterials(needed map[string]int, batch bool) ([]Object, bo
 	return consumed, true
 }
 
+// Keep the stricter selection for group training, release and transcendence.
+// Only explicit gym selections clean up an idle Mirage entry or tutorial link.
 func (p *Player) availablePartner(id int) bool {
+	_, enrolled := p.Mirage.HP[id]
+	return id != p.Recruit && !enrolled && p.availableGymSource(id)
+}
+
+func (p *Player) availableGymSource(id int) bool {
 	for _, j := range p.Mine.Owned {
 		if j.Hunter == id {
 			return false
 		}
 	}
-	if _, enrolled := p.Mirage.HP[id]; enrolled {
+	// Mirage tracks one hunter of each kind, even on the bench. Only
+	// members of the actual formation are committed to this battle.
+	if slices.Contains(p.Mirage.Deck, id) {
+		return false
+	}
+	// Guided dispatch needs the original recruit through stage five.
+	if id == p.Recruit && (!p.done(2, 1) || p.Stars[stageID(6)] == 0) {
 		return false
 	}
 	c := p.card(id)
-	if c == nil || id == 1 || id == p.Leader || id == p.Recruit || c.Lock != 0 || c.Awake != 0 || c.Overcome != 0 || slices.Contains(p.Trainers[:], id) {
+	if c == nil || id == 1 || id == p.Leader || c.Lock != 0 || c.Awake != 0 || c.Overcome != 0 || slices.Contains(p.Trainers[:], id) {
 		return false
 	}
 	for _, deck := range p.formations() {
@@ -254,15 +267,21 @@ func (g trainingCatalog) train(p *Player, path string, f url.Values, stats hunte
 		return reject("level cap")
 	}
 	cost, gain := 0, 0
+	remaining := len(p.Mirage.HP)
 	seen := map[int]bool{target.ID: true}
 	removed := []Object{}
 	for _, id := range ids {
-		if seen[id] || !p.availablePartner(id) {
+		if seen[id] || !p.availableGymSource(id) {
 			return reject("unavailable partner")
 		}
 		seen[id] = true
+		if _, enrolled := p.Mirage.HP[id]; enrolled {
+			remaining--
+		}
 		src := p.card(id)
 		if promote {
+			// A hunter promoted from a lower starting rank qualifies at
+			// its current stars, just like a naturally higher-rank hunter.
 			if src.Rank != target.Rank {
 				return reject("wrong partner rank")
 			}
@@ -275,6 +294,11 @@ func (g trainingCatalog) train(p *Player, path string, f url.Values, stats hunte
 	}
 	if cost <= 0 || p.Gold < cost {
 		return reject("insufficient rupees")
+	}
+	// Keep the current Mirage run playable. Only detach consumed IDs
+	// after validating the full selection, including the price.
+	if p.Mirage.State != 0 && remaining == 0 {
+		return reject("last Mirage hunter")
 	}
 	before := *target
 	var spent any = removed
@@ -293,6 +317,12 @@ func (g trainingCatalog) train(p *Player, path string, f url.Values, stats hunte
 		target.XP = min(2900, before.XP+gain)
 	}
 	changed["exp"] = pair(before.XP, target.XP)
+	for _, id := range ids {
+		delete(p.Mirage.HP, id)
+		if id == p.Recruit {
+			p.Recruit = 0
+		}
+	}
 	p.Cards = slices.DeleteFunc(p.Cards, func(c Card) bool { return slices.Contains(ids, c.ID) })
 	p.Gold -= cost
 	return ok(Object{"card": Object{"target_inst": changed, "removed_inst_list": spent}, "user": Object{"gold": pair(p.Gold+cost, p.Gold), "deck": p.deck()}})
