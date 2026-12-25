@@ -44,7 +44,10 @@ func (s *Server) recruit(p *Player, f url.Values, now int64) Reply {
 		switch {
 		case count == 1 && kind == 1:
 			cost = 30
-		case count == 11 && kind == 2:
+		case count == 11 && (kind == 1 || kind == 2):
+			// The stock 300-Manda button sends type 1 for ten draws plus a
+			// bonus hunter. Keep type 2 for existing bundle callers. Tickets
+			// stay on the inventory-only path above.
 			cost = 300
 		default:
 			return reject("unknown recruit option")

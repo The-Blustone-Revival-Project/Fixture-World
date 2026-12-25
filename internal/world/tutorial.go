@@ -150,8 +150,21 @@ func (p *Player) acknowledge(f url.Values, now int64) Reply {
 		return reject("unsupported tutorial step")
 	}
 	p.Tutorial = append(p.Tutorial, Tutorial{kind, step, 1})
+	if kind == 27 && step == 2 {
+		p.finishFishingNotice()
+	}
 	return p.ackReply(kind, step)
 }
+
+// The stage screen checks 27/0 for its unlock banner. Entering the fishing
+// lesson directly can send only 27/2. Require both the practice catch and
+// its completion report before filling the missing, reward-free checkpoint.
+func (p *Player) finishFishingNotice() {
+	if p.Fishing.Lesson && p.done(27, 2) && !p.done(27, 0) {
+		p.Tutorial = append(p.Tutorial, Tutorial{27, 0, 1})
+	}
+}
+
 func (p *Player) ackReply(kind, step int) Reply {
 	data := Object{"type": kind, "step": step}
 	if kind == 8 && step < 2 {

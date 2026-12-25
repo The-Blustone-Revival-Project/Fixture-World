@@ -100,3 +100,63 @@ func TestFishing(t *testing.T) {
 	}
 	sell(2001, "3", "1")
 }
+
+func TestFishingUnlockAfterPractice(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "notice.db")
+	s := server(t, db)
+	const id = 413
+	opening(t, s, id)
+	for n := 1; n <= 27; n++ {
+		winStage(t, s, id, n)
+	}
+	check := func(want int) {
+		t.Helper()
+		lobby := call(t, s, "/lobby/Enter", id, 1).(Object)
+		for _, view := range []Object{lobby, lobby["user"].(Object)} {
+			n := 0
+			for _, raw := range view["tuto"].([]any) {
+				row := raw.(Object)
+				if row["type"] == float64(27) && row["step"] == float64(0) && row["is_cleared"] == float64(1) {
+					n++
+				}
+			}
+			if n != want {
+				t.Fatalf("got %d unlock notices marked complete, want %d", n, want)
+			}
+		}
+	}
+	check(0)
+	call(t, s, "/fishing/EndWithSell", id, 1, "log_id", "-1", "is_win", "1")
+	check(0)
+	ack(t, s, id, 27, 2, 1)
+	check(1)
+	ack(t, s, id, 27, 0, 1)
+	ack(t, s, id, 27, 2, 1)
+	check(1)
+
+	// Recreate a saved lesson that only acknowledged 27/2, then reconnect.
+	if _, err := s.Store.apply(t.Context(), id, func(p *Player, _ int64) Reply {
+		for i, row := range p.Tutorial {
+			if row.Kind == 27 && row.Step == 0 {
+				p.Tutorial = append(p.Tutorial[:i], p.Tutorial[i+1:]...)
+				break
+			}
+		}
+		return ok(nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.Store.Close()
+	s = server(t, db)
+	check(1)
+	check(1)
+	call(t, s, "/fishing/EndWithSell", id, 2001, "log_id", "-1", "is_win", "1")
+	if _, err := s.Store.apply(t.Context(), id, func(p *Player, _ int64) Reply {
+		if !p.done(27, 0) || !p.done(27, 2) {
+			t.Fatal("repair not saved")
+		}
+		return ok(nil)
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

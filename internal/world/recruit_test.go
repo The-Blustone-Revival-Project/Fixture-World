@@ -89,3 +89,71 @@ func TestOrdinaryRecruit(t *testing.T) {
 		t.Fatal("card conservation")
 	}
 }
+
+func TestMandaTenPlusOne(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "bundle.db")
+	s := server(t, db)
+	const id = 802
+	trainedParty(t, s, id)
+	draw := func(kind, count, item string, code int) Object {
+		t.Helper()
+		return call(t, s, "/shop/GachaPremium", id, code, "gacha_type", kind, "cnt", count, "item_inst_id", item, "bonus_level", "0").(Object)
+	}
+	fund := func(balance int) {
+		t.Helper()
+		if _, err := s.Store.apply(t.Context(), id, func(p *Player, _ int64) Reply { p.Free = balance; return ok(nil) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	inventory := func() []any { return call(t, s, "/lobby/GetCardInven", id, 1).([]any) }
+	before := len(inventory())
+	fund(299)
+	draw("1", "11", "0", 2001)
+	fund(300)
+	draw("1", "10", "0", 2001)
+	draw("1", "11", "999999", 2001)
+	draw("4", "11", "0", 2001)
+	if len(inventory()) != before {
+		t.Fatal("rejected draw granted cards")
+	}
+	result := draw("1", "11", "0", 1)
+	cards := result["card"].([]any)
+	if len(cards) != 11 || result["cnt"] != float64(11) || result["granted"] != float64(11) || result["cost"] != float64(300) ||
+		result["user"].(Object)["free_iap_qty"] != float64(0) || result["point"].(Object)["cur"] != float64(100) {
+		t.Fatal("unexpected charge, mileage or bundle size")
+	}
+	seen := map[float64]bool{}
+	for i, v := range cards {
+		row := v.(Object)
+		instance := row["inst_id"].(float64)
+		reward := row["reward"].(Object)
+		if instance <= 0 || seen[instance] || row["index_id"] != float64(i) || row["is_duplicate"] == nil ||
+			reward["qty"] != float64(1) || reward["ref_id"] != row["ref_id"] || row["ref_id"] == "" {
+			t.Fatalf("invalid result slot %d", i)
+		}
+		seen[instance] = true
+	}
+	s.Store.Close()
+	s = server(t, db)
+	draw("1", "11", "0", 2001)
+	saved := inventory()
+	if len(saved) != before+11 {
+		t.Fatal("bundle lost or duplicated")
+	}
+	for _, v := range saved {
+		delete(seen, v.(Object)["inst_id"].(float64))
+	}
+	if len(seen) != 0 {
+		t.Fatal("missing hunter after restart")
+	}
+}
+
+func TestFullDormRejectsBundle(t *testing.T) {
+	p := fresh(12, 100)
+	p.Cards = make([]Card, 90)
+	p.Free = 300
+	r := new(Server).recruit(p, map[string][]string{"cnt": {"11"}, "gacha_type": {"1"}, "item_inst_id": {"0"}}, 100)
+	if r.Code != 2001 || p.Free != 300 || len(p.Cards) != 90 || p.Mileage != 0 {
+		t.Fatal("accepted partial bundle")
+	}
+}

@@ -41,6 +41,8 @@ func (p *Player) deck() []Object {
 	return rows
 }
 func (p *Player) lobby(who Identity) Object {
+	// Repair older saves before serializing either tutorial list.
+	p.finishFishingNotice()
 	progress := p.progress()
 	user := Object{"ap": p.AP, "bp": p.BP, "gdp": 0, "max_ap": p.MaxAP, "max_bp": 10, "max_gdp": 100,
 		"gold": p.Gold, "iap_qty": 0, "free_iap_qty": p.Free, "honor": 0, "group_exp": p.XP, "vip_exp": p.Supply.veteranXP(), "card_inven_max": 100, "ap_charge_time": p.chargeTime("ap"), "bp_charge_time": p.chargeTime("bp"),
