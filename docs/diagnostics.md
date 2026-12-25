@@ -97,9 +97,12 @@ verify that a stock client can persist the start response. Recheck on stock
 after changes to stage admission, reward previews or replay handling. Other
 instrumented builds may have different settings.
 
-- The prologue ends at type 0 step 5. Airport type 1 may begin at 0 or 1.
-  Starting at 1 also records entry 0. Check that 2 and 3 follow in order and
-  that duplicate acknowledgements leave the same progress.
+- After prologue 0/5, the name prompt reports Airport 1/0 on completion.
+  With `nickname_confirm=1` the client skips that prompt and can start at
+  1/1. A displayed nickname alone does not establish confirmation. Accept
+  either sequence. Recording 1/0 with 1/1 only advances world tutorial
+  progress. PV owns nickname confirmation. Check that steps 2 and 3 follow
+  in order and duplicate reports preserve progress.
 - On /mission/Start the native callback writes mission.item to local storage
   before transitioning to battle. It needs a nonempty string, even for no
   drops ("[]"). The fixture encodes potential drops as a JSON string of
