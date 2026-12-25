@@ -55,7 +55,7 @@ func (p *Player) acknowledge(f url.Values, now int64) Reply {
 			return reject("map unavailable")
 		}
 	case 2:
-		if p.Stars[stageID(3)] == 0 || step > 2 || (step > 0 && p.Recruit == 0) || (step == 2 && !p.done(2, 1)) {
+		if p.Stars[stageID(3)] == 0 || step > 2 || (step == 1 && p.Recruit == 0) || (step == 2 && !p.done(2, 1)) {
 			return reject("recruitment order")
 		}
 		// Some entry paths make the guided draw before the visit ACK.
@@ -175,6 +175,17 @@ func (p *Player) ackReply(kind, step int) Reply {
 	return ok(data)
 }
 
+// The tutorial needs this particular hunter for the first dispatch. Some
+// client paths reach stage six without reporting the dispatch lesson. Once
+// stage six is cleared the guided dispatch can no longer be started.
+func (p *Player) tutorialRecruitLocked(id int) bool {
+	if id == 0 || id != p.Recruit {
+		return false
+	}
+	collected := p.Dispatch != nil && p.Dispatch.Count == 0 && p.Dispatch.Receipt != nil
+	return !p.done(2, 1) || (!collected && p.Stars[stageID(6)] == 0)
+}
+
 func (p *Player) guidedRecruit(f url.Values, now int64) Reply {
 	if p.Stars[stageID(3)] == 0 || f.Get("cnt") != "1" || f.Get("gacha_type") != "1" || f.Get("bonus_level") != "2" ||
 		(f.Has("item_inst_id") && f.Get("item_inst_id") != "0" && f.Get("item_inst_id") != "") || p.done(2, 1) || p.Battle != nil {
@@ -196,7 +207,7 @@ func (p *Player) guidedRecruit(f url.Values, now int64) Reply {
 	if c == nil || c.Ref != "032" {
 		return reject("missing recruit")
 	}
-	card := c.wire()
+	card := p.cardView(c)
 	card["index_id"], card["is_duplicate"] = 0, 0
 	card["reward"] = Object{"ref_id": c.Ref, "qty": 1}
 	return ok(Object{"cnt": 1, "card": card, "cost": 30 * granted, "granted": granted,

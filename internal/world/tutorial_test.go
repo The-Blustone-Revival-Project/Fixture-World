@@ -44,6 +44,9 @@ func TestGuidedRecruit(t *testing.T) {
 		}
 		ack(t, s, id, 2, 1, 2001)
 		r := draw(t, s, id, 1)
+		if r["card"].(Object)["lock"] != float64(1) {
+			t.Fatal("guided recruit should arrive protected")
+		}
 		if r["cost"] != float64(30) || r["card"].(Object)["ref_id"] != "032" || r["card"].(Object)["rank"] != float64(2) {
 			t.Fatal(r)
 		}
@@ -58,6 +61,54 @@ func TestGuidedRecruit(t *testing.T) {
 		ack(t, s, id, 2, 1, 1)
 		draw(t, s, id, 2001)
 		call(t, s, "/world/SetDeck", id, 1, "deck_info", `[{"type":1,"list":[1,2,3,0]}]`)
+		ack(t, s, id, 2, 2, 1)
+	}
+}
+
+func checkRecruitLock(t *testing.T, s *Server, id, want int) {
+	t.Helper()
+	cards := call(t, s, "/lobby/GetCardInven", id, 1).([]any)
+	refresh := call(t, s, "/world/RefreshInven", id, 1, "card_inst_list", "[3]").(Object)["card"].([]any)
+	for _, row := range []Object{cards[2].(Object), refresh[0].(Object)} {
+		if row["inst_id"] != float64(3) || row["lock"] != float64(want) {
+			t.Fatalf("guided recruit lock %v, want %d", row["lock"], want)
+		}
+	}
+}
+
+func TestRecruitLockFollowsDispatchWindow(t *testing.T) {
+	db := filepath.Join(t.TempDir(), "recruit-lock.db")
+	s := server(t, db)
+	const toggle = "/card_handler/ToggleLock"
+	for _, id := range []int{91, 92} {
+		trainedParty(t, s, id)
+		if id == 92 {
+			// A player lock saved before the temporary lock was introduced.
+			if _, err := s.Store.apply(t.Context(), 92, func(p *Player, _ int64) Reply {
+				p.card(p.Recruit).Lock = 1
+				return ok(nil)
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		call(t, s, "/world/SetDeck", id, 1, "deck_info", `[{"type":1,"list":[1,2]},{"type":2,"list":[2,1]}]`)
+		checkRecruitLock(t, s, id, 1)
+		if call(t, s, toggle, id, 1, "target_inst_id", "3").(Object)["lock"] != float64(1) {
+			t.Fatal("client unlock bypassed guided protection")
+		}
+		call(t, s, "/shop/SellCard", id, 2001, "inst_id_list", "[3]")
+		winStage(t, s, id, 6)
+		s.Store.Close()
+		s = server(t, db)
+		if id == 92 {
+			checkRecruitLock(t, s, id, 1)
+			call(t, s, "/shop/SellCard", id, 2001, "inst_id_list", "[3]")
+			call(t, s, toggle, id, 1, "target_inst_id", "3")
+		}
+		checkRecruitLock(t, s, id, 0)
+		call(t, s, "/shop/SellCard", id, 1, "inst_id_list", "[3]")
+		call(t, s, "/shop/SellCard", id, 2001, "inst_id_list", "[3]")
+		// A delayed formation acknowledgement still belongs to the completed draw.
 		ack(t, s, id, 2, 2, 1)
 	}
 }

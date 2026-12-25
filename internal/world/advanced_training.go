@@ -219,6 +219,6 @@ func (s *Server) advancedTraining(p *Player, path string, f url.Values) Reply {
 	case "/gym/Awaken":
 		out["card"] = Object{"awaken": Object{"inst_id": c.ID, "step": c.Awake, "exp": c.XP}}
 	}
-	p.Cards = slices.DeleteFunc(p.Cards, func(card Card) bool { return slices.Contains(partners, card.ID) })
+	p.consumeHunters(partners)
 	return ok(out)
 }

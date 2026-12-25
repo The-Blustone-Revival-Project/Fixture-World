@@ -63,6 +63,10 @@ func (p *Player) validSkins(ids map[int]bool) bool {
 
 func (p *Player) cardView(c *Card) Object {
 	row := c.wire()
+	// Overlay the temporary lock on reads. Card.Lock belongs to the player.
+	if p.tutorialRecruitLocked(c.ID) {
+		row["lock"] = 1
+	}
 	if p.Mirage.State != 0 {
 		hp, ok := p.Mirage.HP[c.ID]
 		if !ok {

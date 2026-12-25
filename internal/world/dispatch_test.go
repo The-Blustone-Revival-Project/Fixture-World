@@ -66,7 +66,9 @@ func TestDispatch(t *testing.T) {
 		} else {
 			s.Store.now = func() time.Time { return time.Unix(1800003000, 0) }
 		}
+		checkRecruitLock(t, s, id, 1)
 		r := call(t, s, collect, id, 1, "entrust_id", serial).(Object)
+		checkRecruitLock(t, s, id, 0)
 		result := r["result"].(Object)
 		if result["gold"].(Object)["cur"] != float64(11372) || result["card_exp"].([]any)[0].(Object)["cur"] != float64(1650) {
 			t.Fatal(result)

@@ -216,10 +216,10 @@ func (p *Player) spendMaterials(needed map[string]int, batch bool) ([]Object, bo
 }
 
 // Keep the stricter selection for group training, release and transcendence.
-// Only explicit gym selections clean up an idle Mirage entry or tutorial link.
+// Only explicit gym selections clean up an idle Mirage entry.
 func (p *Player) availablePartner(id int) bool {
 	_, enrolled := p.Mirage.HP[id]
-	return id != p.Recruit && !enrolled && p.availableGymSource(id)
+	return !enrolled && p.availableGymSource(id)
 }
 
 func (p *Player) availableGymSource(id int) bool {
@@ -233,8 +233,7 @@ func (p *Player) availableGymSource(id int) bool {
 	if slices.Contains(p.Mirage.Deck, id) {
 		return false
 	}
-	// Guided dispatch needs the original recruit through stage five.
-	if id == p.Recruit && (!p.done(2, 1) || p.Stars[stageID(6)] == 0) {
+	if p.tutorialRecruitLocked(id) {
 		return false
 	}
 	c := p.card(id)
@@ -317,6 +316,14 @@ func (g trainingCatalog) train(p *Player, path string, f url.Values, stats hunte
 		target.XP = min(2900, before.XP+gain)
 	}
 	changed["exp"] = pair(before.XP, target.XP)
+	p.consumeHunters(ids)
+	p.Gold -= cost
+	return ok(Object{"card": Object{"target_inst": changed, "removed_inst_list": spent}, "user": Object{"gold": pair(p.Gold+cost, p.Gold), "deck": p.deck()}})
+}
+
+// Call only after validating every source. Historical tutorial completion
+// and collection records survive the removal of the original instance.
+func (p *Player) consumeHunters(ids []int) {
 	for _, id := range ids {
 		delete(p.Mirage.HP, id)
 		if id == p.Recruit {
@@ -324,8 +331,6 @@ func (g trainingCatalog) train(p *Player, path string, f url.Values, stats hunte
 		}
 	}
 	p.Cards = slices.DeleteFunc(p.Cards, func(c Card) bool { return slices.Contains(ids, c.ID) })
-	p.Gold -= cost
-	return ok(Object{"card": Object{"target_inst": changed, "removed_inst_list": spent}, "user": Object{"gold": pair(p.Gold+cost, p.Gold), "deck": p.deck()}})
 }
 
 // CSRPopUpGroupRankUpStar sends counts and a quote, never the identities.
@@ -366,7 +371,7 @@ func (g trainingCatalog) groupTraining(p *Player, f url.Values, stats hunterStat
 		p.Book[h.Ref] = max(next, p.Book[h.Ref])
 	}
 	removed := eligible[count:sources]
-	p.Cards = slices.DeleteFunc(p.Cards, func(h Card) bool { return slices.Contains(removed, h.ID) })
+	p.consumeHunters(removed)
 	p.Gold -= price
 	return ok(Object{"user": Object{"gold": pair(p.Gold+price, p.Gold)}, "card": Object{"target_list": changed, "removed_inst_id_list": removed}})
 }

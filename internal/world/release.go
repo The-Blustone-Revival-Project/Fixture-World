@@ -54,7 +54,7 @@ func (s *Server) release(p *Player, f url.Values) Reply {
 	}
 	// Commit one receipt for the whole selection. A repeated request finds no
 	// instances and never gives another reward. The collection book survives.
-	p.Cards = slices.DeleteFunc(p.Cards, func(c Card) bool { return ids[c.ID] })
+	p.consumeHunters(list)
 	p.Gold += gold
 	items := []Object{}
 	if coins > 0 {

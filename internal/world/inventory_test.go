@@ -11,6 +11,7 @@ func TestRosterAndItems(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "inven.db")
 	s := server(t, db)
 	trainedParty(t, s, 31)
+	winStage(t, s, 31, 6) // The tutorial no longer controls the lock.
 	const sync = "/world/RefreshInven"
 	const lock = "/card_handler/ToggleLock"
 	const leader = "/card_handler/SetLeader"
