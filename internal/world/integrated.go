@@ -255,7 +255,19 @@ func credit(ctx context.Context, tx *sql.Tx, id uint32, items []mailgrant.Item) 
 		return e
 	}
 	for _, item := range items {
-		if item.Code != "local_ap_coupon" || item.Quantity == 0 || item.Quantity > math.MaxInt32 {
+		if item.Quantity == 0 || item.Quantity > math.MaxInt32 {
+			return unavailable
+		}
+		// FMD1 is the same free, world-scoped currency as stage rewards.
+		// The receiver commits this credit with its unique grant receipt.
+		if item.Code == "FMD1" {
+			if p.Free > math.MaxInt32-int(item.Quantity) {
+				return unavailable
+			}
+			p.Free += int(item.Quantity)
+			continue
+		}
+		if item.Code != "local_ap_coupon" {
 			return unavailable
 		}
 		for _, stack := range p.Items {

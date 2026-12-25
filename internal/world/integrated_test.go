@@ -148,4 +148,25 @@ func TestPrivateWorldCallbacks(t *testing.T) {
 	if total != 5 || !strings.Contains(post(i.identity, summary, query, 200), `"free_manda":47`) {
 		t.Fatal(total)
 	}
+
+	// FMD1 is a wallet credit. A failed mixed grant must not credit the
+	// wallet, and retries of the same successful grant must be harmless.
+	money := strings.Replace(body, strings.Repeat("a", 48), strings.Repeat("b", 48), 1)
+	money = strings.Replace(money, `"local_ap_coupon","quantity":5`, `"FMD1","quantity":300`, 1)
+	post(i.identity, grant, strings.Replace(money, "300", "2147483647", 1), 503)
+	post(i.identity, grant, strings.Replace(money, "]", `,{"code":"unknown","quantity":1}]`, 1), 503)
+	post(i.transport, grant, money, 403)
+	for range 2 {
+		post(i.identity, grant, money, 200)
+	}
+	post(i.identity, grant, strings.Replace(money, "300", "301", 1), 503)
+	p, e = saved(t.Context(), s.db, 42)
+	if e != nil || p.Free != 347 || !strings.Contains(post(i.identity, summary, query, 200), `"free_manda":347`) {
+		t.Fatal("incorrect world balance after grant retries")
+	}
+	for _, item := range p.Items {
+		if item.Ref == "FMD1" {
+			t.Fatal("Manda stored as an inventory stack")
+		}
+	}
 }

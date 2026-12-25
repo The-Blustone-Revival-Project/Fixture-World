@@ -137,8 +137,12 @@ disabled. Platform Manda stays off. Supply rewards do not award platform VIP.
 Player detail and progress show only eligible friends with existing saves.
 The frozen NPC roster has its own read-only hunter details.
 The mission list uses the fallback photo. NPCs, guilds, arena and multiplayer
-simulations remain fixtures. The only supported mailbox item is
-`local_ap_coupon`. Unknown items and absent saves fail without a receipt.
+simulations remain fixtures. World mail supports `local_ap_coupon` for fuel
+coupons and `FMD1` for free Manda. On claim, the quantity of `FMD1` increases
+only this world's free balance. The wallet update and the unique grant
+receipt commit together. Unknown items, overflow and missing saves reject
+the whole grant. Check the balance after reconnecting if the client has
+not refreshed its currency display.
 The receiver is a source copy of PV pkg/mailgrant. Keep its wire format and
 transaction semantics aligned on upgrades.
 
