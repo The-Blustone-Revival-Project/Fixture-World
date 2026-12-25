@@ -149,3 +149,19 @@ transaction semantics aligned on upgrades.
 Confirm the real client can return after spending, switch worlds, render
 missing friends, refresh inventory after redemption and resume after an
 outage. No native acceptance is implied by the loopback tests.
+
+## Stock equipment promotion
+
+Enable `session_binding` on the game backend in Transport's `backend_tls`
+configuration. Keep the game listener restricted to the adapter mTLS identity.
+The stock 2.8.0.1 client omits `otp` from `/card_handler/RankUpEquipment`.
+Only that operation can reuse the OTP from the last validated player on the
+same adapter session and world. PV rechecks both the credential and world
+on every promotion. Explicit blank or invalid credentials still fail.
+
+Each game process keeps up to 4,096 bindings in memory for ten minutes after
+a credential-bearing call. Keep sessions on one game instance. After a
+restart, idle timeout or instance switch, refresh inventory before promoting.
+Never log the binding or credentials. Without a binding an omitted OTP fails
+before any equipment or inventory change. The diagnostic category is
+`missing_session_binding`.

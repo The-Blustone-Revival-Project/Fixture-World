@@ -203,12 +203,13 @@ func (i *Integration) Handler(game http.Handler) http.Handler {
 	mux.Handle("POST /internal/mail/v1/grants", mailgrant.Receiver{DB: i.store.db, World: i.world, PVIdentity: i.identity, Credit: credit})
 	mux.HandleFunc("POST /internal/world/v1/summary", i.summary)
 	if game != nil {
+		sessions := &bindingCache{entries: make(map[string]*verifiedPlayer)}
 		mux.HandleFunc("POST /", func(w http.ResponseWriter, r *http.Request) {
 			if !trusted(r, i.transport) {
 				w.WriteHeader(403)
 				return
 			}
-			game.ServeHTTP(w, r)
+			game.ServeHTTP(w, sessions.attach(r))
 		})
 	}
 	return mux

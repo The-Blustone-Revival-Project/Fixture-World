@@ -292,6 +292,13 @@ func (s *Server) handle(r *http.Request) Reply {
 	}
 	id, err := strconv.ParseUint(f.Get("pvid"), 10, 32)
 	otp := f.Get("otp")
+	bound, _ := r.Context().Value(bindingKey{}).(binding)
+	if err == nil && !f.Has("otp") && r.URL.Path == "/card_handler/RankUpEquipment" {
+		otp = bound.lookup(uint32(id))
+		if otp == "" {
+			diagnostics.Annotate(r, "validation", "failure", "missing_session_binding")
+		}
+	}
 	if err != nil || id == 0 || otp == "" || len(otp) > 255 || f.Get("app_code") != "_SR" {
 		return Reply{3, nil}
 	}
@@ -347,6 +354,11 @@ func (s *Server) handle(r *http.Request) Reply {
 		return Reply{6, nil}
 	}
 	path := r.URL.Path
+	// Omitted credentials never prolong the binding. Invalid or blank
+	// credentials get no fallback, even if this session was valid earlier.
+	if f.Has("otp") {
+		bound.remember(uint32(id), otp)
+	}
 	if raw, okRef := s.refs[path]; okRef {
 		return ok(raw)
 	}
