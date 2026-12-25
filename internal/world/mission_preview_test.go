@@ -69,7 +69,7 @@ func TestMissionPreviewEveryStage(t *testing.T) {
 		}
 		data := r.Data.(Object)
 		m := data["mission"].(Object)
-		var drops []missionDrop
+		var drops []string
 		if json.Unmarshal([]byte(m["item"].(string)), &drops) != nil || drops == nil || m["gold"] != st.Gold || m["character_exp"] != st.Hunter || m["group_exp"] != st.Team || data["user"].(Object)["bp"] != p.BP || data["achievement"] == nil {
 			t.Fatal(st.ID, m)
 		}
@@ -85,15 +85,22 @@ func TestMissionPreviewEveryStage(t *testing.T) {
 				Added int    `json:"added"`
 			} `json:"item"`
 		}
-		if win.Code != 1 || json.Unmarshal(win.Data.(json.RawMessage), &receipt) != nil || len(receipt.Items) != len(drops) {
+		if win.Code != 1 || json.Unmarshal(win.Data.(json.RawMessage), &receipt) != nil {
 			t.Fatal("receipt mismatch", st.ID)
 		}
-		for j, d := range drops {
-			if d.Ref != receipt.Items[j].Ref || d.Qty != receipt.Items[j].Added {
-				t.Fatal(st.ID, d)
+		earned := []string{}
+		for _, item := range receipt.Items {
+			if item.Ref == "" || item.Added < 1 {
+				t.Fatal(st.ID, item)
+			}
+			for range item.Added {
+				earned = append(earned, item.Ref)
 			}
 		}
-		if (i == 0 && len(drops) != 0) || (i == 9 && len(drops) != 1) {
+		if !reflect.DeepEqual(earned, drops) {
+			t.Fatal(st.ID, earned, drops)
+		}
+		if (i == 0 && len(drops) != 0) || (i == 9 && len(drops) != 2) {
 			t.Fatal(st.ID, drops)
 		}
 	}

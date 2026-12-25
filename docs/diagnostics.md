@@ -103,7 +103,9 @@ instrumented builds may have different settings.
 - On /mission/Start the native callback writes mission.item to local storage
   before transitioning to battle. It needs a nonempty string, even for no
   drops ("[]"). The fixture encodes potential drops as a JSON string of
-  ref_id and qty rows. Confirm nonempty drop previews on device separately.
+  item IDs, one per unit. The client converts each element to text and counts
+  entries. This quantity convention is a fixture assumption. The first-clear
+  marker belongs to completion. No first-clear-only item rule is assumed.
   Gold and both experience fields use the reserved stage terms. Rewards are
   applied on a successful /mission/Complete only.
 - For an existing reservation repeat the same stage and deck. Verify the

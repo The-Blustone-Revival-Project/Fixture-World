@@ -84,7 +84,15 @@ func (p *Player) start(stages []Stage, f url.Values, now int64) Reply {
 	// It must be a nonempty string even when no drops are due. Replay uses
 	// the saved battle terms, including for reservations made before this fix.
 	st = b.Stage
-	preview, err := json.Marshal(p.victoryDrops(st))
+	// MStageStart converts each element to text, then the battle callback
+	// saves the vector length. Objects would turn into empty strings.
+	refs := []string{}
+	for _, drop := range p.victoryDrops(st) {
+		for range drop.Qty {
+			refs = append(refs, drop.Ref)
+		}
+	}
+	preview, err := json.Marshal(refs)
 	if err != nil {
 		return Reply{14, nil}
 	}
@@ -98,8 +106,8 @@ func (p *Player) start(stages []Stage, f url.Values, now int64) Reply {
 }
 
 type missionDrop struct {
-	Ref string `json:"ref_id"`
-	Qty int    `json:"qty"`
+	Ref string
+	Qty int
 }
 
 // Project a win before applying stars or updating the daily win counter.
