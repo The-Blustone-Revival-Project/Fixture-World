@@ -42,8 +42,13 @@ func (p *Player) acknowledge(f url.Values, now int64) Reply {
 			return reject("story order")
 		}
 	case 1:
-		if !p.done(0, 5) || step > 3 || (step > 0 && !p.done(1, step-1)) {
+		if !p.done(0, 5) || step > 3 || (step > 1 && !p.done(1, step-1)) {
 			return reject("airport order")
+		}
+		// Stock 28010 can first report step 1. Record the implicit entry
+		// checkpoint together with that report so late step 0 is a replay.
+		if step == 1 && !p.done(1, 0) {
+			p.Tutorial = append(p.Tutorial, Tutorial{1, 0, 1})
 		}
 	case 45:
 		if !p.done(1, 2) || step != 0 {

@@ -80,8 +80,50 @@ func (p *Player) start(stages []Stage, f url.Values, now int64) Reply {
 		p.Battle = &Battle{p.Attempt, st, deck, now}
 	}
 	b := p.Battle
-	return ok(Object{"accepted": true, "idempotent": replay, "stage_id": st.ID, "battle_id": b.ID, "mission_id": st.ID,
-		"user": Object{"ap": p.AP, "ap_charge_time": p.chargeTime("ap")}, "ap": p.AP, "battle": Object{"battle_id": b.ID, "stage_id": st.ID, "deck_inst_ids": b.Deck, "ap_spent": st.Cost, "started_at": b.Started, "state": "active"}})
+	// The client writes mission.item to LevelDB before entering combat.
+	// It must be a nonempty string even when no drops are due. Replay uses
+	// the saved battle terms, including for reservations made before this fix.
+	st = b.Stage
+	preview, err := json.Marshal(p.victoryDrops(st))
+	if err != nil {
+		return Reply{14, nil}
+	}
+	return ok(Object{
+		"accepted": true, "idempotent": replay, "stage_id": st.ID, "battle_id": b.ID, "mission_id": st.ID,
+		"user":        Object{"ap": p.AP, "ap_charge_time": p.chargeTime("ap"), "bp": p.BP, "bp_charge_time": p.chargeTime("bp")},
+		"mission":     Object{"item": string(preview), "gold": st.Gold, "character_exp": st.Hunter, "group_exp": st.Team},
+		"achievement": p.goals(), "ap": p.AP,
+		"battle": Object{"battle_id": b.ID, "stage_id": st.ID, "deck_inst_ids": b.Deck, "ap_spent": st.Cost, "started_at": b.Started, "state": "active"},
+	})
+}
+
+type missionDrop struct {
+	Ref string `json:"ref_id"`
+	Qty int    `json:"qty"`
+}
+
+// Project a win before applying stars or updating the daily win counter.
+// Stage item references are possible drops, not inventory grants.
+func (p *Player) victoryDrops(st Stage) []missionDrop {
+	cleared := len(p.Stars)
+	if p.Stars[st.ID] == 0 {
+		cleared++
+	}
+	drops := []missionDrop{}
+	if cleared >= 10 && p.Journal.Wins < 5 {
+		drops = append(drops, missionDrop{"AIRSHIP_TICKET", 2})
+	}
+	if cleared >= 21 {
+		for _, ref := range st.Items {
+			switch {
+			case ref == "local_toolbox_basic":
+				drops = append(drops, missionDrop{ref, 6})
+			case ref == "local_toolbox_advanced", strings.HasPrefix(ref, "local_element_") && strings.HasSuffix(ref, "_material"):
+				drops = append(drops, missionDrop{ref, 1})
+			}
+		}
+	}
+	return drops
 }
 
 func stars(n int) []Object {
@@ -148,7 +190,9 @@ func (p *Player) complete(f url.Values) Reply {
 	st := b.Stage
 	earned, gold, exp, refund := 0, 0, 0, st.Cost
 	cards := Object{}
+	var drops []missionDrop
 	if win == 1 {
+		drops = p.victoryDrops(st)
 		if p.Stars[stage] == 0 {
 			earned = 3
 			p.Stars[stage] = 3
@@ -163,25 +207,15 @@ func (p *Player) complete(f url.Values) Reply {
 	out["stage_id"], out["battle_id"], out["accepted"] = stage, b.ID, true
 	out["clear"], out["win"], out["result"] = win, win, win
 	out["achieve"], out["stars"] = stars(earned), p.Stars[stage]
-	out["user"], out["card"], out["item"], out["consumed_inst_list"] = user, cards, []Object{}, []int{}
+	out["user"], out["card"], out["consumed_inst_list"] = user, cards, []int{}
 	if win == 1 && len(p.Stars) >= 10 {
 		p.Journal.Wins++
-		if p.Journal.Wins <= 5 {
-			out["item"] = []Object{p.grantStack("AIRSHIP_TICKET", 2)}
-		}
-		if len(p.Stars) >= 21 {
-			items := out["item"].([]Object)
-			for _, ref := range st.Items {
-				switch {
-				case ref == "local_toolbox_basic":
-					items = append(items, p.grantStack(ref, 6))
-				case ref == "local_toolbox_advanced", strings.HasPrefix(ref, "local_element_") && strings.HasSuffix(ref, "_material"):
-					items = append(items, p.grantStack(ref, 1))
-				}
-			}
-			out["item"] = items
-		}
 	}
+	items := make([]Object, 0, len(drops))
+	for _, drop := range drops {
+		items = append(items, p.grantStack(drop.Ref, drop.Qty))
+	}
+	out["item"] = items
 	out["level"], out["max_ap"] = user["exp"].(Object)["level"], user["max_ap"]
 	out["reward"], out["gold"], out["ap"], out["exp"] = Object{"gold": gold, "items": []Object{}}, p.Gold, p.AP, p.XP
 	receipt, e := json.Marshal(out)

@@ -83,3 +83,30 @@ Requests satisfied from device or edge caches, blocked upstream, routed to
 another service, or interrupted by process termination before completion can
 be absent. Grafana log views also have row limits. Preserve the local export
 for experiments. This instrumentation covers the World boundary only.
+
+## Stock client acceptance
+
+Record the package, build, CPU ABI, assertion behavior and the last server
+request separately. A stock 28010 ARM64 installation can be checked by
+comparing the SHA-256 of its installed base APK and ARM64 split with the
+corresponding files in the original XAPK. Keep the client and saves intact.
+
+The ARMv7 instrumented build used in the early walkthrough suppresses the
+empty-value assertion in GMLevelDB::Put. A completed battle there does not
+verify that a stock client can persist the start response. Recheck on stock
+after changes to stage admission, reward previews or replay handling. Other
+instrumented builds may have different settings.
+
+- The prologue ends at type 0 step 5. Airport type 1 may begin at 0 or 1.
+  Starting at 1 also records entry 0. Check that 2 and 3 follow in order and
+  that duplicate acknowledgements leave the same progress.
+- On /mission/Start the native callback writes mission.item to local storage
+  before transitioning to battle. It needs a nonempty string, even for no
+  drops ("[]"). The fixture encodes potential drops as a JSON string of
+  ref_id and qty rows. Confirm nonempty drop previews on device separately.
+  Gold and both experience fields use the reserved stage terms. Rewards are
+  applied on a successful /mission/Complete only.
+- For an existing reservation repeat the same stage and deck. Verify the
+  preview, battle ID and AP debit survive a restart. A successful HTTP
+  response alone cannot confirm the client made it into combat. Record
+  actual combat entry, settlement and any subsequent assertion separately.
