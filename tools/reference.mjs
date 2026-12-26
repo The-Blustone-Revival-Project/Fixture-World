@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Read only static reference definitions from the pinned community checkout.
 // Node 24 resolves its TypeScript locally. Never import state, handlers or server.
+import { addAbysses } from './abyss.mjs';
 import { activityBenefits } from './activity-benefits.mjs';
 import { registerHooks } from 'node:module';
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
@@ -208,36 +209,7 @@ lesson.period=86400;
 // the player to exchange them, with no second attempt available.
 lapis.collect_qty=10;
 data.GetTargetStageMonster={...data.GetTargetStageMonster};
-// Separate Abyss area. Keep the expedition order intact and give the
-// practice waves distinct IDs even when they use familiar opponents.
-const drops=['local_skill_metal_low','local_skill_shell_low','local_skill_metal_mid'];
-const abyssLinks=[];
-for (let i=1;i<=3;i++) {
-  const base=data.GetStage[9+i];
-  const id='a_01_0'+i;
-  data.GetStage.push({...base,id,ap_cost:5,gold:100*i,character_exp:50,group_exp:0,
-    title:'Abyss '+i,item:drops.slice(0,i),begin_dialog_id:'',end_dialog_id:'',story_id:''});
-  const template=data.GetTargetStageMonster[base.id];
-  const waves=template.wave_list.map(wave=>wave.map(unit=>{
-    for(const ref of [unit.ref_id,...(unit.show_thumbnail??[]),...(template.show_thumbnail??[])]) {
-      if(!Object.hasOwn(data.GetMonster,ref)) throw Error('Unresolved monster '+ref+' in '+id);
-    }
-    return {...unit,_id:unit._id.replace(base.id,id)};
-  }));
-  data.GetTargetStageMonster[id]={...template,_id:waves,wave_list:waves};
-  abyssLinks.push({area_id:'Z900',stage_id:id,serial:i});
-}
-// UI_XML.db KO/SR_CHALLENGE/CH_SP_SE contains the PA_SP_Z900 panel.
-const cavernChests=abyssLinks.map(({area_id,serial})=>({
-  area_id,achieve_cnt:serial*3,gold:serial*100,free_iap:0,iap:0,item_list:[],card_list:[]
-}));
-data.GetArea.area.push({id:'Z900',type:2,serial:1,title:'Cryogenic Abyss',desc:'Training materials',
-  level_limit:0,dialog_id:'',resource_id:'ST003BG',explore_id:'Z900',stage:abyssLinks,achieve_reward:cavernChests});
-data.GetArea.stage.push(...abyssLinks);
-data.GetArea.achieve_reward.push(...cavernChests.map(r=>({...r,item_list:'[]',card_list:'[]'})));
-data.GetAbyss.list=[{id:'Z900',area_id:'Z900',valid_day:'[0,1,2,3,4,5,6]',try_cnt:3,reset_cnt:1,
-  res_id:'Z900',reward_id_1:drops[0],reward_id_2:drops[1],reward_id_3:drops[2]}];
-data.GetAbyss.reset_price=[{id:'Z900',cnt:1,price_type:2,price:500}];
+addAbysses(data);
 for(const [index,id] of searchIds.entries()){
   // Keep the synthetic tiers in the same short format as the map stages.
   const wire=index===0?id:'s_0'+index+'_01';

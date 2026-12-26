@@ -64,7 +64,7 @@ func TestFriendProgress(t *testing.T) {
 		t.Fatal("wrong floor")
 	}
 	helper := func(leader string, code int) Object {
-		return call(t, s, "/abyss/Start", id, code, "abyss_id", cavern, "stage_id", "a_01_01", "friend_pvid", "3", "friend_leader_id", leader, "vfid", "").(Object)
+		return call(t, s, "/abyss/Start", id, code, "abyss_id", "Z901", "stage_id", "a_02_01", "friend_pvid", "3", "friend_leader_id", leader, "vfid", "").(Object)
 	}
 	helper("9000000001", 2001)
 	if helper("9000000002", 1)["friend_leader"].(Object)["ref_id"] != "004" {
@@ -72,7 +72,7 @@ func TestFriendProgress(t *testing.T) {
 	}
 	helper("9000000002", 1)
 	call(t, s, practice, id, 2001, "target_pvid", "3")
-	call(t, s, "/abyss/Complete", id, 1, "abyss_id", cavern, "stage_id", "a_01_01", "log_id", "1", "play_info", `{"clear":1,"item_use":[]}`)
+	call(t, s, "/abyss/Complete", id, 1, "abyss_id", "Z901", "stage_id", "a_02_01", "log_id", "1", "play_info", `{"clear":1,"item_use":[]}`)
 	helper("9000000002", 2001)
 	used := func() []any { return call(t, s, "/abyss/GetHelperList", id, 1).(Object)["friend"].([]any) }
 	if len(used()) != 1 || used()[0] != float64(3) {

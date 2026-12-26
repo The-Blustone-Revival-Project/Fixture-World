@@ -4,6 +4,7 @@ package world
 import (
 	"encoding/json"
 	"net/url"
+	"slices"
 )
 
 type Chest struct {
@@ -31,8 +32,9 @@ func (p *Player) areaStars(n int) int {
 func (p *Player) claimChest(f url.Values, rewards []Chest) Reply {
 	target, valid := number(f, "target_achieve_cnt")
 	area := f.Get("area_id")
+	areaIndex := slices.Index(abyssIDs[:], area)
 	step := 10
-	if area == cavern {
+	if areaIndex >= 0 {
 		step = 3
 	}
 	if !valid || target < step || target > step*3 || target%step != 0 {
@@ -49,8 +51,9 @@ func (p *Player) claimChest(f url.Values, rewards []Chest) Reply {
 	}
 	var total int
 	var chests *[3]int
-	if area == cavern {
-		total, chests = p.Abyss.stars(), &p.Abyss.Chests
+	if areaIndex >= 0 {
+		a := p.Abyss.progress(areaIndex)
+		total, chests = a.stars(), &a.Chests
 	} else if n < areaCount {
 		total, chests = p.areaStars(n), p.chestsFor(n)
 	}

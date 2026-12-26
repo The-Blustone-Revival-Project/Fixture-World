@@ -13,6 +13,7 @@ func TestExcavation(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "abyss.db")
 	s := server(t, db)
 	const id = 82
+	s.Store.now = func() time.Time { return time.Unix(abyssSunday, 0) }
 	opening(t, s, id)
 	stage := "a_01_01"
 	reset := func(code int) Object {
@@ -45,6 +46,7 @@ func TestExcavation(t *testing.T) {
 		if i == 1 {
 			s.Store.Close()
 			s = server(t, db)
+			s.Store.now = func() time.Time { return time.Unix(abyssSunday, 0) }
 		}
 		end(i+1, 2001)
 		result := end(i, 1)
@@ -58,6 +60,12 @@ func TestExcavation(t *testing.T) {
 		t.Fatal("tries")
 	}
 	reset(2001)
+	// Spending a reset in one map must not debit attempts or resets in another.
+	for i, row := range call(t, s, "/lobby/GetAbyss", id, 1).(Object)["list"].([]any) {
+		if (row.(Object)["reset_cnt_gold"] == float64(1)) != (i == 0) || row.(Object)["remain_try_cnt"] != float64(3) {
+			t.Fatal("shared reset state", row)
+		}
+	}
 	if len(call(t, s, "/lobby/GetAbyss", 83, 1).(Object)["list"].([]any)) != 0 {
 		t.Fatal("guest leakage")
 	}
@@ -78,7 +86,7 @@ func TestExcavation(t *testing.T) {
 	start("", 1)
 	end(4, 1)
 	chest("6", 1)
-	s.Store.now = func() time.Time { return time.Unix(1800000000+daySeconds, 0) }
+	s.Store.now = func() time.Time { return time.Unix(abyssSunday+daySeconds, 0) }
 	stage = "a_01_03"
 	start(lantern, 1)
 	if len(end(5, 1)["item"].([]any)) != 3 {

@@ -221,3 +221,34 @@ can start missions again. Spent capsules stay spent. Helper use and target
 limits follow the normal daily reset. The server never collects host
 bonuses automatically. Past clears stay in the save and only current
 targets appear on the map.
+
+## Abyss Excavation
+
+Regenerate the reference tables with `py tools/reference.py` before
+starting World. Build 28010 uses **area type 3** and **area serials 0–4**
+to place the markers. Each map needs its own background and eight stage
+links numbered 1–8. The selector uses separate artwork. A wrong type or
+serial can close the app when the player opens a map.
+
+| Abyss | Opens on UTC days | Victory rewards |
+| --- | --- | --- |
+| Cryogenic | Sun, Mon, Thu | Broken Shell, Invincible Shell, Metron Crystal |
+| Electric | Sun, Tue, Fri | Rusty Metal Piece, Unusual Metal Piece, Metron Crystal |
+| Volcanic | Sun, Wed, Sat | Cold Flamestone, Scorching Flamestone, Metron Crystal |
+| Golden | Sun, Mon, Wed, Fri | Withered Herb, Fruit-Bearing Herb, Rupees |
+| Metron | Sun, Tue, Thu, Sat | Metron Fragment |
+
+After 17 expedition clears, the client displays all five maps from
+`/reference/GetAbyss`. Only open maps have counters in `/lobby/GetAbyss`.
+Zero attempts on an open map shows the refill control. Each map tracks
+its own attempts, stage clears and three chest claims. A battle started
+before midnight can finish afterward. The last settlement can be retried
+without granting its rewards again.
+
+These are test settings. A win grants two of each distinct material.
+Metron's three preview slots produce one fragment stack. Golden also
+credits 100 Rupees per stage number directly to the balance. Each map
+allows three attempts per open day and one refill for 500 Rupees. Chests
+still require 3, 6 and 9 stars. The Sunday schedule is inferred from the
+first weekday label. Enemy waves, quantities, costs and guaranteed drops
+are provisional.

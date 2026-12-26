@@ -22,6 +22,7 @@ import (
 // Server shares immutable reference tables across requests. Player state
 // lives exclusively in Store. Load must finish before serving the first call.
 type Server struct {
+	abysses                            [abyssCount]abyssMap
 	fuel                               fuelBenefits
 	blitz                              blitzRules
 	gear                               equipmentPrices
@@ -180,7 +181,7 @@ func (s *Server) Load(catalog, root string) error {
 				}
 			}
 			if name == "GetArea" {
-				if json.Unmarshal(data, &s.rewards) != nil || len(s.rewards.Chests) != (areaCount+1)*3 {
+				if json.Unmarshal(data, &s.rewards) != nil || len(s.rewards.Chests) != (areaCount+abyssCount)*3 {
 					return errors.New("invalid chest data")
 				}
 			}
@@ -196,7 +197,7 @@ func (s *Server) Load(catalog, root string) error {
 			}
 		}
 	}
-	if len(s.stages) < stageCount || len(s.rewards.Chests) != 3*(areaCount+1) {
+	if len(s.stages) < stageCount || len(s.rewards.Chests) != 3*(areaCount+abyssCount) {
 		return errors.New("missing expedition data")
 	}
 	if err := s.linkStories(root); err != nil {
@@ -239,6 +240,9 @@ func (s *Server) Load(catalog, root string) error {
 		if !offer.valid(s) {
 			return errors.New("invalid Search terms")
 		}
+	}
+	if err := s.loadAbysses(); err != nil {
+		return err
 	}
 	if err := s.loadSearchMap(); err != nil {
 		return err
@@ -739,16 +743,23 @@ func (p *Player) progress() Object {
 		}
 		areas[key] = Object{"achieve_cnt": p.areaStars(n), "received": chests}
 	}
-	if count := p.Abyss.stars(); count > 0 {
-		for i, id := range cavernStages {
-			if p.Abyss.cleared(i) {
-				rows = append(rows, Object{"stage_id": id, "achieve": starLog(3)})
-			}
-			if p.Abyss.Chests[i] == 1 {
-				claimed = append(claimed, Object{"area_id": cavern, "achieve_cnt": 3 * (i + 1)})
+	for area, key := range abyssIDs {
+		a := p.Abyss.progress(area)
+		count := a.stars()
+		if count == 0 {
+			continue
+		}
+		for i, clear := range a.Cleared {
+			if clear {
+				rows = append(rows, Object{"stage_id": abyssStageID(area, i), "achieve": starLog(3)})
 			}
 		}
-		areas[cavern] = Object{"achieve_cnt": count, "received": p.Abyss.Chests}
+		for i, claim := range a.Chests {
+			if claim == 1 {
+				claimed = append(claimed, Object{"area_id": key, "achieve_cnt": 3 * (i + 1)})
+			}
+		}
+		areas[key] = Object{"achieve_cnt": count, "received": a.Chests}
 	}
 	return Object{"area_achieve": claimed, "area_progress": areas,
 		"stage": rows, "mission": []Object{}, "missions": []Object{}, "entrust": Object{}}

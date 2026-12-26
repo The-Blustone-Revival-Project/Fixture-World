@@ -7,86 +7,130 @@ import (
 	"slices"
 )
 
-const cavern = "Z900"
-
-var cavernDrops = []string{"local_skill_metal_low", "local_skill_shell_low", "local_skill_metal_mid"}
-var cavernStages = []string{"a_01_01", "a_01_02", "a_01_03"}
+// Keep the original fields at their old JSON keys for Cryogenic. Decoding
+// a three-slot save into the larger array leaves stages 4 through 8 locked.
+// Other maps have their own clocks, attempts and permanent chest claims.
+type AbyssProgress struct {
+	Cleared          [abyssStages]bool
+	Chests           [3]int
+	Day              int64
+	Remaining, Reset int
+}
 
 type Excavation struct {
-	Cleared               [3]bool
-	Chests                [3]int
-	Day                   int64
-	Remaining, Reset, Log int
-	Active                *Battle
-	Helper                string
-	Last                  *Settlement
+	AbyssProgress
+	Others [abyssCount - 1]AbyssProgress
+	// A player can be in only one battle. Share the log sequence and the
+	// most recent settlement across all maps to disambiguate retries.
+	Log    int
+	Active *Battle
+	Helper string
+	Last   *Settlement
 }
 
-func (x *Excavation) cleared(i int) bool {
-	// The original v1 excavation state retained the last settlement.
-	return x.Cleared[i] || (x.Last != nil && x.Last.Stage == cavernStages[i] && x.Last.Clear == 1)
+func (x *Excavation) progress(area int) *AbyssProgress {
+	if area == 0 {
+		// Very early saves kept only the last settlement.
+		if x.Last != nil && x.Last.Clear == 1 {
+			if slot := slices.Index([]string{"a_01_01", "a_01_02", "a_01_03"}, x.Last.Stage); slot >= 0 {
+				x.Cleared[slot] = true
+			}
+		}
+		return &x.AbyssProgress
+	}
+	return &x.Others[area-1]
 }
-func (x *Excavation) stars() int {
-	count := 0
-	for i := range cavernStages {
-		if x.cleared(i) {
-			count += 3
+
+func (a *AbyssProgress) stars() int {
+	n := 0
+	for _, clear := range a.Cleared {
+		if clear {
+			n += 3
 		}
 	}
-	return count
+	return n
 }
 
-func (x *Excavation) row() Object {
-	return Object{"abyss_id": cavern, "remain_try_cnt": x.Remaining, "reset_cnt_gold": x.Reset, "reset_cnt_iap": 0}
+func (a *AbyssProgress) row(id string) Object {
+	return Object{"abyss_id": id, "remain_try_cnt": a.Remaining, "reset_cnt_gold": a.Reset, "reset_cnt_iap": 0}
 }
+
 func (p *Player) validExcavation() bool {
 	x := &p.Abyss
-	if x.Reset < 0 || x.Reset > 1 || x.Remaining < 0 || x.Remaining > 3 || x.Log < 0 {
-		return false
+	activeKnown := false
+	for i := range abyssIDs {
+		a := x.progress(i)
+		if a.Reset < 0 || a.Reset > 1 || a.Remaining < 0 || a.Remaining > abyssTries || a.Day < 0 {
+			return false
+		}
+		for _, claimed := range a.Chests {
+			if claimed != 0 && claimed != 1 {
+				return false
+			}
+		}
+		if x.Active != nil {
+			for j := range a.Cleared {
+				if x.Active.Stage.ID == abyssStageID(i, j) {
+					activeKnown = true
+				}
+			}
+		}
 	}
 	b := x.Active
-	return b == nil || (x.Log > 0 && x.Log == b.ID && b.Deck == p.Deck && slices.Contains(cavernStages, b.Stage.ID) &&
-		p.Battle == nil && p.Search.Active == nil && p.Club.Active == 0 && !p.dispatchActive())
+	return x.Log >= 0 && (b == nil || (activeKnown && x.Log > 0 && x.Log == b.ID && b.Deck == p.Deck &&
+		p.Battle == nil && p.Search.Active == nil && p.Club.Active == 0 && !p.dispatchActive()))
 }
+
+// Roll attempts independently. A reserved battle keeps its original terms
+// until completion, including when its map closes at midnight.
 func (s *Server) excavate(p *Player, path string, f url.Values, now int64, who Identity) Reply {
 	x := &p.Abyss
 	day := now / daySeconds
-	for i := range cavernStages {
-		x.Cleared[i] = x.cleared(i)
-	}
-	if day < x.Day {
-		return reject("invalid excavation day")
-	}
-	if x.Day < day && x.Active == nil {
-		x.Day, x.Remaining, x.Reset = day, 3, 0
-	}
-	open := len(p.Stars) >= 17
-	if path == "/lobby/GetAbyss" {
-		list := []Object{}
-		if open {
-			list = append(list, x.row())
+	weekday := (day + 4) % 7 // Unix epoch was Thursday, Sunday is zero.
+	unlocked := len(p.Stars) >= 17
+	list := []Object{}
+	if unlocked {
+		for i, id := range abyssIDs {
+			a := x.progress(i)
+			if day < a.Day {
+				return reject("invalid excavation day")
+			}
+			m := &s.abysses[i]
+			if a.Day < day && (x.Active == nil || m.slot(x.Active.Stage.ID) < 0) {
+				a.Day, a.Remaining, a.Reset = day, abyssTries, 0
+			}
+			// The reference list draws every map. A live counter of zero
+			// offers a refill, so send counters only for today's maps.
+			if path == "/lobby/GetAbyss" && m.days[weekday] {
+				list = append(list, a.row(id))
+			}
 		}
-		return ok(Object{"target_day": (day + 4) % 7, "list": list})
 	}
-	if !open || f.Get("abyss_id") != cavern {
+	if path == "/lobby/GetAbyss" {
+		return ok(Object{"target_day": weekday, "list": list})
+	}
+	id := f.Get("abyss_id")
+	area := slices.Index(abyssIDs[:], id)
+	if !unlocked || area < 0 {
 		return reject("unknown or locked excavation")
 	}
+	a, m := x.progress(area), &s.abysses[area]
 	if path == "/abyss/Reset" {
-		if x.Active != nil || x.Remaining != 0 || x.Reset != 0 || f.Get("price_type") != "2" || p.Gold < 500 {
+		if !m.days[weekday] || x.Active != nil || a.Remaining != 0 || a.Reset != 0 || f.Get("price_type") != "2" || p.Gold < abyssResetCost {
 			return reject("no reset available")
 		}
-		x.Reset, x.Remaining = 1, 3
-		p.Gold -= 500
-		return ok(Object{"abyss": x.row(), "user": Object{"gold": pair(p.Gold+500, p.Gold), "iap": p.manda(p.Free)}, "achievement": p.goals()})
+		a.Reset, a.Remaining = 1, abyssTries
+		p.Gold -= abyssResetCost
+		return ok(Object{"abyss": a.row(id), "user": Object{"gold": pair(p.Gold+abyssResetCost, p.Gold), "iap": p.manda(p.Free)}, "achievement": p.goals()})
 	}
 	stage := f.Get("stage_id")
-	index := slices.Index(cavernStages, stage)
+	index := m.slot(stage)
 	if index < 0 {
 		return reject("invalid excavation stage")
 	}
 	switch path {
 	case "/abyss/Start":
-		if index > 0 && !x.cleared(index-1) {
+		if index > 0 && !a.Cleared[index-1] {
 			return reject("previous excavation incomplete")
 		}
 		helper, leader, valid := p.helper(f, who)
@@ -99,18 +143,18 @@ func (s *Server) excavate(p *Player, path string, f url.Values, now int64, who I
 				return reject("different excavation in progress")
 			}
 		} else {
-			i := slices.IndexFunc(s.stages, func(row Stage) bool { return row.ID == stage })
-			if i < 0 || p.AP < s.stages[i].Cost || x.Remaining <= 0 || p.Battle != nil || p.dispatchActive() || p.Search.Active != nil || p.Club.Active != 0 || p.Search.spent(helper) {
+			terms := m.stages[index]
+			if !m.days[weekday] || p.AP < terms.Cost || a.Remaining <= 0 || p.Battle != nil || p.dispatchActive() || p.Search.Active != nil || p.Club.Active != 0 || p.Search.spent(helper) {
 				return reject("excavation unavailable")
 			}
 			x.Log++
-			x.Remaining--
+			a.Remaining--
 			x.Helper = helper
 			p.Search.useHelper(helper)
-			p.AP -= s.stages[i].Cost
-			x.Active = &Battle{ID: x.Log, Deck: p.Deck, Stage: s.stages[i], Started: now}
+			p.AP -= terms.Cost
+			x.Active = &Battle{ID: x.Log, Deck: p.Deck, Stage: terms, Started: now}
 		}
-		row := x.row()
+		row := a.row(id)
 		row["log_id"], row["reward"] = x.Log, []Object{}
 		out := Object{"user": Object{"ap": p.AP, "bp": p.BP, "ap_charge_time": p.chargeTime("ap"), "bp_charge_time": p.chargeTime("bp")}, "achievement": p.goals(), "abyss": row, "friend_leader": nil}
 		if helper != "" {
@@ -149,16 +193,19 @@ func (s *Server) excavate(p *Player, path string, f url.Values, now int64, who I
 		cards := Object{}
 		gold := 0
 		if win == 1 {
-			x.Cleared[index] = true
-			gold = b.Stage.Gold
+			a.Cleared[index] = true
+			// Use the current catalog for pre-upgrade battles too. Old saves
+			// may still carry the original practice metal drops.
+			terms := m.stages[index]
+			gold = terms.Gold
 			cards = p.hunterXP(b.Deck, b.Stage.Hunter)
-			for _, ref := range cavernDrops[:index+1] {
-				items = append(items, p.grantStack(ref, 2))
+			for _, ref := range terms.Items {
+				items = append(items, p.grantStack(ref, abyssItemQuantity))
 			}
 		}
 		out := p.quests()
 		out["achievement"], out["achieve"], out["stage_id"] = p.goals(), stars(win*3), stage
-		out["abyss"], out["user"] = x.row(), p.rewardUser(gold, 0, 0)
+		out["abyss"], out["user"] = a.row(id), p.rewardUser(gold, 0, 0)
 		out["card"], out["item"], out["scenario"], out["consumed_inst_list"] = cards, items, []Object{}, []Object{}
 		receipt, err := json.Marshal(out)
 		if err != nil {
