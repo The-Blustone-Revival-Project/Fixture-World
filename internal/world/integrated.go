@@ -114,23 +114,40 @@ func (i *Integration) post(ctx context.Context, path string, in, out any) error 
 	return nil
 }
 
+type integratedContacts struct{}
+
 func (i *Integration) Validate(ctx context.Context, id uint32, otp string) (Identity, error) {
-	in := Object{"pvid": id, "otp": otp}
-	var who Identity
+	// The local guest lab has its own contract. This is PV's integrated path.
+	contacts := ctx.Value(privateContacts{}) == true || ctx.Value(integratedContacts{}) == true
+	in := Object{"pvid": id, "include_world_context": true, "omit_friends": !contacts}
+	if otp != "" {
+		in["otp"] = otp
+	} else {
+		alias := equipmentBinding(ctx)
+		if alias == "" {
+			return Identity{}, nil
+		}
+		in["session"], in["operation"] = alias, equipmentPromotion
+	}
+	var who struct {
+		Valid   bool   `json:"valid"`
+		PVID    uint32 `json:"pvid"`
+		Name    string `json:"display_name"`
+		Profile string `json:"profile_url"`
+		Context struct {
+			World   int32             `json:"world_id"`
+			PVID    uint32            `json:"pvid"`
+			VIP     *uint32           `json:"vip_exp"`
+			Friends map[uint32]uint32 `json:"friend_vip"`
+		} `json:"world_context"`
+	}
 	if e := i.post(ctx, "validate", in, &who); e == invalidLogin {
 		return Identity{}, nil
 	} else if e != nil || !who.Valid || who.PVID != id {
 		return Identity{}, unavailable
 	}
-	var data struct {
-		World   int32             `json:"world_id"`
-		PVID    uint32            `json:"pvid"`
-		VIP     *uint32           `json:"vip_exp"`
-		Friends map[uint32]uint32 `json:"friend_vip"`
-	}
-	if e := i.post(ctx, "world-context", in, &data); e == invalidLogin {
-		return Identity{}, nil
-	} else if e != nil || data.World != i.world || data.PVID != id || data.VIP == nil || data.Friends == nil {
+	data := who.Context
+	if data.World != i.world || data.PVID != id || data.VIP == nil || (contacts && data.Friends == nil) {
 		return Identity{}, unavailable
 	}
 	out := Identity{Valid: true, PVID: id, Name: who.Name, Profile: who.Profile, VIP: data.VIP, PeerVIP: data.Friends, NPCProfiles: i.npcProfiles}
@@ -186,9 +203,10 @@ func (i *Integration) Ready(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	var data struct {
-		World int32 `json:"world_id"`
+		World             int32 `json:"world_id"`
+		ValidationVersion int   `json:"validation_version"`
 	}
-	ok := i.admit && i.store.db.PingContext(ctx) == nil && i.post(ctx, "world-ready", Object{}, &data) == nil && data.World == i.world
+	ok := i.admit && i.store.db.PingContext(ctx) == nil && i.post(ctx, "world-ready", Object{}, &data) == nil && data.World == i.world && data.ValidationVersion >= 2
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	if !ok {
@@ -203,13 +221,12 @@ func (i *Integration) Handler(game http.Handler) http.Handler {
 	mux.Handle("POST /internal/mail/v1/grants", mailgrant.Receiver{DB: i.store.db, World: i.world, PVIdentity: i.identity, Credit: credit})
 	mux.HandleFunc("POST /internal/world/v1/summary", i.summary)
 	if game != nil {
-		sessions := &bindingCache{entries: make(map[string]*verifiedPlayer)}
 		mux.HandleFunc("POST /", func(w http.ResponseWriter, r *http.Request) {
 			if !trusted(r, i.transport) {
 				w.WriteHeader(403)
 				return
 			}
-			game.ServeHTTP(w, sessions.attach(r))
+			game.ServeHTTP(w, withEquipmentBinding(r))
 		})
 	}
 	return mux
@@ -281,6 +298,7 @@ func credit(ctx context.Context, tx *sql.Tx, id uint32, items []mailgrant.Item) 
 	if !p.valid(id) {
 		return unavailable
 	}
+	p.ensureNamespace()
 	raw, e := json.Marshal(p)
 	if e != nil {
 		return e

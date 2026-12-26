@@ -2,6 +2,7 @@
 package world
 
 import (
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -28,11 +29,9 @@ func TestIntegratedSession(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/internal/accounts/v1/validate":
-			json.NewEncoder(w).Encode(Object{"valid": true, "pvid": 42, "display_name": "Player", "welcome_fuel_claimed": true})
-		case "/internal/accounts/v1/world-context":
-			json.NewEncoder(w).Encode(Object{"world_id": 1, "pvid": 42, "friend_vip": Object{"43": 16, "44": 19}, "vip_exp": 27})
+			json.NewEncoder(w).Encode(Object{"valid": true, "pvid": 42, "display_name": "Player", "welcome_fuel_claimed": true, "world_context": Object{"world_id": 1, "pvid": 42, "friend_vip": Object{"43": 16, "44": 19}, "vip_exp": 27}})
 		case "/internal/accounts/v1/world-ready":
-			json.NewEncoder(w).Encode(Object{"world_id": 1})
+			json.NewEncoder(w).Encode(Object{"world_id": 1, "validation_version": 2})
 		default:
 			w.WriteHeader(404)
 		}
@@ -54,7 +53,7 @@ func TestIntegratedSession(t *testing.T) {
 		t.Fatal("wrong world")
 	}
 	i.world = 1
-	who, e := i.Validate(t.Context(), 42, "sample")
+	who, e := i.Validate(context.WithValue(t.Context(), privateContacts{}, true), 42, "sample")
 	if e != nil || *who.VIP != 27 || who.WelcomeFuel != nil {
 		t.Fatal(who, e)
 	}

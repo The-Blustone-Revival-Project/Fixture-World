@@ -13,7 +13,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestEquipment(t *testing.T) {
@@ -80,8 +79,7 @@ func TestEquipment(t *testing.T) {
 	upgrade("1", 1)
 	upgrade("1", 2001)
 	promote("[2]", 2001)
-	// Exercise the stock form at the actual level-10 gate. Only a recent
-	// credential on the same trusted connection context can supply its OTP.
+	// Simulate a new replica. PV already bound this account at login.
 	uri, _ := url.Parse("spiffe://example/transport")
 	leaf := &x509.Certificate{URIs: []*url.URL{uri}}
 	handler := (&Integration{store: s.Store, transport: uri.String()}).Handler(s)
@@ -105,9 +103,14 @@ func TestEquipment(t *testing.T) {
 		}
 		return out.Data
 	}
-	send(rank, handle, true, 3)
-	form.Set("otp", "synthetic")
-	send("/lobby/GetItemInven", handle, true, 1)
+	ordinary := s.Validate
+	s.Validate = func(ctx context.Context, id uint32, otp string) (Identity, error) {
+		if otp != "" {
+			return ordinary(ctx, id, otp)
+		}
+		return Identity{PVID: id, Valid: id == 337 && equipmentBinding(ctx) == handle}, nil
+	}
+	send(rank, "", true, 3)
 	form.Set("otp", "")
 	send(rank, handle, true, 3)
 	form.Set("otp", "bad")
@@ -168,25 +171,5 @@ func TestHarleyPower(t *testing.T) {
 		} else {
 			c.Equipment[1], c.Equipment[2] = c.Equipment[0], c.Equipment[0]
 		}
-	}
-}
-
-func TestBindingExpiryAndAccountSwitch(t *testing.T) {
-	cache := &bindingCache{entries: make(map[string]*verifiedPlayer)}
-	b := binding{cache, "test"}
-	b.remember(7, "first")
-	b.remember(8, "second")
-	if b.lookup(7) != "" || b.lookup(8) != "second" {
-		t.Fatal("previous account retained")
-	}
-	cache.mu.Lock()
-	cache.entries[b.handle].expires = time.Now().Add(-time.Second)
-	cache.mu.Unlock()
-	if b.lookup(8) != "" {
-		t.Fatal("expired credential returned")
-	}
-	b.expire()
-	if len(cache.entries) != 0 {
-		t.Fatal("expired credential retained")
 	}
 }

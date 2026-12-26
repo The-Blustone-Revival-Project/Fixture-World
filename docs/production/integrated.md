@@ -129,7 +129,7 @@ identities frozen so existing references continue to resolve.
 
 ## Boundaries to test before release
 
-Each request validates credentials and reads world-context. No X-Fixture
+Each protected gameplay request uses one PV validation call with world context. Friend data is requested only on paths that need it. No X-Fixture
 extensions or local display socket are used. The lobby uses PV VIP and
 the local free balance. The lab purchase probe and local VIP tickets are
 disabled. Platform Manda stays off. Supply rewards do not award platform VIP.
@@ -152,16 +152,12 @@ outage. No native acceptance is implied by the loopback tests.
 
 ## Stock equipment promotion
 
-Enable `session_binding` on the game backend in Transport's `backend_tls`
-configuration. Keep the game listener restricted to the adapter mTLS identity.
-The stock 2.8.0.1 client omits `otp` from `/card_handler/RankUpEquipment`.
-Only that operation can reuse the OTP from the last validated player on the
-same adapter session and world. PV rechecks both the credential and world
-on every promotion. Explicit blank or invalid credentials still fail.
+Configure Transport's `worlds` entry with the exact public hostname, PV registry ID and mTLS backend. Use the updated PV platform login adapter and give it the matching URI in PV's `transport_identities`. The session service needs `binding:platform` for the login adapter and `binding:world:ID` for each authorized game adapter, replacing ID with the decimal world number. The gateway must set the trusted Host. The legacy backend-specific `session_binding` setting is incompatible with world aliases.
 
-Each game process keeps up to 4,096 bindings in memory for ten minutes after
-a credential-bearing call. Keep sessions on one game instance. After a
-restart, idle timeout or instance switch, refresh inventory before promoting.
-Never log the binding or credentials. Without a binding an omitted OTP fails
-before any equipment or inventory change. The diagnostic category is
-`missing_session_binding`.
+The stock client omits `otp` on `/card_handler/RankUpEquipment`. After verifying the adapter certificate, the game forwards that operation and its opaque session alias to PV on this request only. This works immediately after a bound login, across replicas and after protected renewal. A cold exchange or pre-upgrade OTP without an association requires login for this operation. An explicit blank or invalid OTP fails. The game never stores an OTP or remembers the previous caller.
+
+Upgrade PV first. Integrated readiness requires `validation_version` of at least 2 in `world-ready`. Account binding still needs a real login check. A missing alias produces the `missing_session_binding` category. Never log headers, OTPs or bindings.
+
+## Private instance identifiers
+
+Each save receives a random 128-bit `instance_namespace` once, on the first successful write. The private reference consists of this namespace and the local instance number. A restored save keeps its namespace. A newly created save receives a fresh one. Gameplay responses and native requests retain the existing integer IDs. These references do not authenticate players or authorize mutations.

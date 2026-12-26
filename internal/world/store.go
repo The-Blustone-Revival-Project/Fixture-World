@@ -5,7 +5,9 @@ import (
 	"bluestone-fixture-world/internal/mailgrant"
 	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,32 +38,35 @@ type Tutorial struct {
 	Done int `json:"is_cleared"`
 }
 type Player struct {
-	APAnchor, BPAnchor            int64
-	clock                         int64
-	Mine                          jewelMine
-	Fishing                       Fishing
-	Mirage                        Mirage
-	Market                        MarketState
-	Deals                         dealHistory
-	Abyss                         Excavation
-	ReviewAfter                   int64
-	Search                        Search
-	ReviewPrompt                  string
-	Club                          Club
-	Refills                       refillCounts
-	Guild                         Membership
-	Journal                       Journal
-	Stories                       []string
-	StoryReward                   bool
-	Supply                        Calendar
-	VeteranGiftTo                 uint32
-	Lessons                       [2][]byte
-	Preset                        [5]int
-	Version                       int
-	Scenario                      string
-	PVID                          uint32
-	Cards                         []Card
-	Book                          map[string]int
+	APAnchor, BPAnchor int64
+	clock              int64
+	Mine               jewelMine
+	Fishing            Fishing
+	Mirage             Mirage
+	Market             MarketState
+	Deals              dealHistory
+	Abyss              Excavation
+	ReviewAfter        int64
+	Search             Search
+	ReviewPrompt       string
+	Club               Club
+	Refills            refillCounts
+	Guild              Membership
+	Journal            Journal
+	Stories            []string
+	StoryReward        bool
+	Supply             Calendar
+	VeteranGiftTo      uint32
+	Lessons            [2][]byte
+	Preset             [5]int
+	Version            int
+	Scenario           string
+	PVID               uint32
+	Cards              []Card
+	Book               map[string]int
+	// The private identity of an allocated object is (InstanceNamespace, ID).
+	// Stock forms still carry only the small, save-local ID.
+	InstanceNamespace             string `json:"instance_namespace,omitempty"`
 	NextID                        int
 	Deck                          [5]int
 	Leader                        int
@@ -127,7 +132,25 @@ func (p *Player) formation(deck [5]int) bool {
 	}
 	return true
 }
+
+// Mint a namespace once, in the transaction committing a new or legacy save.
+func (p *Player) ensureNamespace() {
+	if p.InstanceNamespace == "" {
+		var raw [16]byte
+		rand.Read(raw[:])
+		p.InstanceNamespace = hex.EncodeToString(raw[:])
+	}
+}
+
 func (p *Player) valid(id uint32) bool {
+	if p.NextID < 1 || p.NextID > 1<<31-1 {
+		return false
+	}
+	if p.InstanceNamespace != "" {
+		if _, err := hex.DecodeString(p.InstanceNamespace); err != nil || len(p.InstanceNamespace) != 32 {
+			return false
+		}
+	}
 	if p.SampleClaimed && len(p.Stars) < 8 {
 		return false
 	}
@@ -283,6 +306,7 @@ func (s *Store) apply(ctx context.Context, id uint32, run func(*Player, int64) R
 	if !p.valid(id) {
 		return Reply{}, errors.New("invalid mutation")
 	}
+	p.ensureNamespace()
 	state, err := json.Marshal(&p)
 	if err != nil {
 		return Reply{}, err
