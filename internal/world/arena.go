@@ -111,7 +111,7 @@ func (p *Player) defender(index int, name string) Object {
 	}
 	profile := actor.Club.profile(actor.PVID)
 	profile["rank"] = rank
-	return Object{"nickname": name, "thumbnail": actor.card(actor.Leader).Ref, "profile_status": "", "status": 1, "country_code": "", "user_exp": actor.XP, "vip_exp": actor.Supply.veteranXP(), "chain_bonus": []Object{}, "card_book": Object{"atk": 0, "def": 0, "hp": 0, "crt_dmg": 0, "crt_chance": 0}, "battle": profile, "deck": deck, "gem": []Object{}}
+	return Object{"nickname": name, "thumbnail": actor.card(actor.Leader).Ref, "profile_status": "", "status": 1, "country_code": actor.ProfileCountry, "user_exp": actor.XP, "vip_exp": actor.Supply.veteranXP(), "chain_bonus": []Object{}, "card_book": Object{"atk": 0, "def": 0, "hp": 0, "crt_dmg": 0, "crt_chance": 0}, "battle": profile, "deck": deck, "gem": []Object{}}
 }
 func (p *Player) standings(name string) []Object {
 	rows := make([]Object, 3)

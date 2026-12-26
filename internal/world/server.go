@@ -386,6 +386,13 @@ func (s *Server) handle(r *http.Request) Reply {
 	started = time.Now()
 	result, err := s.Store.apply(r.Context(), who.PVID, func(p *Player, now int64) Reply {
 		p.Supply.PlatformVIP = who.VIP
+		p.ProfileCountry = who.Country
+		p.Supply.Clock = who.Clock
+		if who.Clock != nil && !who.Clock.valid(now) && (path == "/reference/GetExtra" || path == "/lobby/V2_GetSupplyInst" || strings.HasPrefix(path, "/supply/")) {
+			// A context fetched just before a day boundary may already be stale.
+			// Never fall back to a different clock for an authenticated claim.
+			return Reply{6, nil}
+		}
 		if len(p.Stars) >= 30 && p.Supply.BoxID == 0 {
 			p.Supply.BoxID = p.NextID
 			p.NextID++
@@ -682,7 +689,7 @@ func (p *Player) route(path string, f url.Values, who Identity, now int64) Reply
 	case "/reference/GetExtra":
 		return ok(Object{"max_ap": p.MaxAP, "max_bp": 10, "ap_refresh_interval": apInterval, "bp_refresh_interval": bpInterval,
 			"game_deco_ref": decorations(true), "pm_pass_reward": quizManda,
-			"local_time": now, "server_utc": now, "utc_0": now, "server_timestamp": now, "iap_bonus": []any{}, "client_option": []any{}, "card_sell_profit": releaseTerms,
+			"local_time": p.Supply.localTime(now), "server_utc": now, "utc_0": now, "server_timestamp": now, "iap_bonus": []any{}, "client_option": []any{}, "card_sell_profit": releaseTerms,
 			"maintenance": 0, "battle_server_maintenance": 0, "server_maintenance": 0})
 	default:
 		return Reply{}

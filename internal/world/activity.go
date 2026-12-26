@@ -10,11 +10,11 @@ import (
 
 const baseFuel = 45
 
-// GetExtra supplies the same UTC clock for the client gauge and daily reset.
+// PV supplies the player's daily UTC boundaries. Standalone games use UTC.
 // Preserve the first two IDs so existing receipts still apply on upgrade.
 var fuelWindows = [...]struct {
 	id         string
-	start, end int64 // UTC hours, exclusive end
+	start, end int64 // local hours, exclusive end
 }{
 	{"local_fuel_0", 8, 12},
 	{"local_fuel_1", 12, 16},
@@ -89,15 +89,54 @@ func fuelBonus(steps []fuelStep, points int) int {
 	return 0
 }
 
+// PV sends UTC instants instead of a private city or device address.
+// The offset drives only the native wall-clock gauge and civil date.
+type activityClock struct {
+	Offset int64    `json:"offset_seconds"`
+	Ends   [5]int64 `json:"boundaries_utc"`
+}
+
+func (a activityClock) valid(now int64) bool {
+	if a.Offset < -12*3600 || a.Offset > 14*3600 || a.Ends[4] <= now || a.Ends[4] > now+26*3600 {
+		return false
+	}
+	for i := 1; i < len(a.Ends); i++ {
+		if d := a.Ends[i] - a.Ends[i-1]; d <= 0 || d > 6*3600 {
+			return false
+		}
+	}
+	return true
+}
+func (c Calendar) localTime(now int64) int64 {
+	if c.Clock == nil {
+		return now
+	}
+	return now + c.Clock.Offset
+}
+func (c Calendar) boundaries(now int64) [5]int64 {
+	if c.Clock != nil {
+		return c.Clock.Ends
+	}
+	midnight := now / daySeconds * daySeconds
+	var times [5]int64
+	for i, w := range fuelWindows {
+		times[i] = midnight + w.start*3600
+	}
+	times[4] = midnight + daySeconds
+	return times
+}
+
 // Both the availability display and the grant check use the server clock.
 // A missed delivery never blocks a later one.
 func (c Calendar) fuelStatus(i int, now int64) int {
+	if c.localTime(now)/daySeconds < c.FuelDay {
+		return 0
+	}
 	if c.Fuel[i] != 0 {
 		return 2
 	}
-	hour := (now - c.Day*daySeconds) / 3600
-	w := fuelWindows[i]
-	if hour >= w.start && hour < w.end {
+	bounds := c.boundaries(now)
+	if now >= bounds[i] && now < bounds[i+1] {
 		return 1
 	}
 	return 0
@@ -105,10 +144,10 @@ func (c Calendar) fuelStatus(i int, now int64) int {
 
 func (c Calendar) activities(now int64) Object {
 	rows := make([]Object, len(fuelWindows))
-	midnight := c.Day * daySeconds
-	next := midnight + daySeconds
+	bounds := c.boundaries(now)
+	next := bounds[4]
 	for i, w := range fuelWindows {
-		if start := midnight + w.start*3600; start > now {
+		if start := bounds[i]; start > now {
 			next = min(next, start)
 		}
 		rows[i] = Object{"id": w.id, "status": c.fuelStatus(i, now)}

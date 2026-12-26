@@ -12,7 +12,9 @@ const daySeconds = 86400
 
 // Counters advance on an actual supply visit. Missing a day never invents a claim.
 type Calendar struct {
-	PlatformVIP                                     *uint32 `json:"-"`
+	Clock                                           *activityClock `json:"-"`
+	FuelDay                                         int64          `json:",omitempty"`
+	PlatformVIP                                     *uint32        `json:"-"`
 	QuizPage                                        int
 	QuizClaimed                                     bool
 	GiftXP                                          int `json:"-"` // Local captain projection only.
@@ -79,6 +81,15 @@ func (p *Player) supplyQuiz(path string, f url.Values, now int64) Reply {
 }
 
 func (c *Calendar) visit(now int64) {
+	// Old saves tracked fuel with UTC attendance. Carry those receipts
+	// forward and never move the fuel date backwards after a zone change.
+	if c.FuelDay == 0 && c.Visits > 0 {
+		c.FuelDay = c.Day
+	}
+	if localDay := c.localTime(now) / daySeconds; localDay > c.FuelDay {
+		c.FuelDay = localDay
+		c.Fuel = [len(fuelWindows)]int64{}
+	}
 	day := now / daySeconds
 	if c.Visits == 0 || day > c.Day {
 		if c.Visits > 0 && c.Visits%28 == 0 {
@@ -87,7 +98,6 @@ func (c *Calendar) visit(now int64) {
 		}
 		c.Visits++
 		c.Day = day
-		c.Fuel = [len(fuelWindows)]int64{}
 		c.WelcomeClaimed, c.AttendanceClaimed, c.LoginClaimed = false, false, false
 	}
 }

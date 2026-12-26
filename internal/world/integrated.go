@@ -135,6 +135,8 @@ func (i *Integration) Validate(ctx context.Context, id uint32, otp string) (Iden
 		Name    string `json:"display_name"`
 		Profile string `json:"profile_url"`
 		Context struct {
+			Clock   *activityClock    `json:"activity_clock"`
+			Country string            `json:"country_code"`
 			World   int32             `json:"world_id"`
 			PVID    uint32            `json:"pvid"`
 			VIP     *uint32           `json:"vip_exp"`
@@ -150,7 +152,7 @@ func (i *Integration) Validate(ctx context.Context, id uint32, otp string) (Iden
 	if data.World != i.world || data.PVID != id || data.VIP == nil || (contacts && data.Friends == nil) {
 		return Identity{}, unavailable
 	}
-	out := Identity{Valid: true, PVID: id, Name: who.Name, Profile: who.Profile, VIP: data.VIP, PeerVIP: data.Friends, NPCProfiles: i.npcProfiles}
+	out := Identity{Clock: data.Clock, Country: data.Country, Valid: true, PVID: id, Name: who.Name, Profile: who.Profile, VIP: data.VIP, PeerVIP: data.Friends, NPCProfiles: i.npcProfiles}
 	for peer := range data.Friends {
 		out.Friends = append(out.Friends, peer)
 	}

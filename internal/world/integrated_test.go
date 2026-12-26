@@ -29,7 +29,8 @@ func TestIntegratedSession(t *testing.T) {
 		}
 		switch r.URL.Path {
 		case "/internal/accounts/v1/resolve-player-context":
-			json.NewEncoder(w).Encode(Object{"valid": true, "pvid": 42, "display_name": "Player", "welcome_fuel_claimed": true, "world_context": Object{"world_id": 1, "pvid": 42, "friend_vip": Object{"43": 16, "44": 19}, "vip_exp": 27}})
+			json.NewEncoder(w).Encode(Object{"valid": true, "pvid": 42, "display_name": "Player", "welcome_fuel_claimed": true, "world_context": Object{"world_id": 1, "pvid": 42, "friend_vip": Object{"43": 16, "44": 19}, "vip_exp": 27, "country_code": "JP",
+				"activity_clock": Object{"offset_seconds": 32400, "boundaries_utc": []int64{100, 200, 300, 400, 500}}}})
 		case "/internal/accounts/v1/world-ready":
 			json.NewEncoder(w).Encode(Object{"world_id": 1, "validation_version": 3})
 		default:
@@ -54,7 +55,7 @@ func TestIntegratedSession(t *testing.T) {
 	}
 	i.world = 1
 	who, e := i.Validate(context.WithValue(t.Context(), privateContacts{}, true), 42, "sample")
-	if e != nil || *who.VIP != 27 || who.WelcomeFuel != nil {
+	if e != nil || *who.VIP != 27 || who.WelcomeFuel != nil || who.Country != "JP" || who.Clock == nil || who.Clock.Offset != 32400 || who.Clock.Ends[4] != 500 {
 		t.Fatal(who, e)
 	}
 	_, e = s.apply(t.Context(), 43, func(*Player, int64) Reply { return ok(nil) })

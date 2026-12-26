@@ -38,6 +38,7 @@ type Tutorial struct {
 	Done int `json:"is_cleared"`
 }
 type Player struct {
+	ProfileCountry     string `json:"-"`
 	APAnchor, BPAnchor int64
 	clock              int64
 	Mine               jewelMine

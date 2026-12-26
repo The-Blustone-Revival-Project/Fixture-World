@@ -47,7 +47,7 @@ func (p *Player) lobby(who Identity) Object {
 	user := Object{"ap": p.AP, "bp": p.BP, "gdp": 0, "max_ap": p.MaxAP, "max_bp": 10, "max_gdp": 100,
 		"gold": p.Gold, "iap_qty": 0, "free_iap_qty": p.Free, "honor": 0, "group_exp": p.XP, "vip_exp": p.Supply.veteranXP(), "card_inven_max": 100, "ap_charge_time": p.chargeTime("ap"), "bp_charge_time": p.chargeTime("bp"),
 		"leader_inst_id": p.Leader, "is_newbiew": 1, "is_dailyquest_newbie": 1, "is_shared": 0, "tuto": p.Tutorial}
-	out := Object{"pvid": p.PVID, "nick_name": who.Name, "nickname": who.Name, "group_exp": p.XP, "vip_exp": p.Supply.veteranXP(), "league_level": 0,
+	out := Object{"pvid": p.PVID, "country_code": who.Country, "nick_name": who.Name, "nickname": who.Name, "group_exp": p.XP, "vip_exp": p.Supply.veteranXP(), "league_level": 0,
 		"rating_point": 0, "awake": 0, "stage_id": stageID(min(stageCount, len(p.Stars)+1)), "prev_rank": 0, "win_message": "", "lose_message": "",
 		"tuto": p.Tutorial, "user": user, "deck": p.deck(), "linear_quest": []Object{}, "daily_quest": []Object{},
 		"battle": Object{"league_level": 0, "rating_point": 0, "rank": 0, "league_win": 0, "win": 0, "lose": 0, "maintenance": 0,

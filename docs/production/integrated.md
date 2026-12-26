@@ -162,10 +162,22 @@ Opening the world database assigns each existing save without a namespace a rand
 
 ## Activity Supply
 
-Players can collect 45 fuel once in each UTC window, from 08:00 to 12:00,
+Players can collect 45 fuel once in each local window, from 08:00 to 12:00,
 12:00 to 16:00, 16:00 to 20:00 and 20:00 to midnight. The end time belongs
 to the next window. Missed deliveries expire. Each day starts with no
-delivery until 08:00. The 28-day sign-in calendar runs independently.
+delivery until 08:00. The 28-day sign-in calendar stays on UTC.
+
+An integrated world uses the current PV `world_context.activity_clock`.
+PV supplies the offset for the native `GetExtra.local_time` gauge and
+five absolute `boundaries_utc` timestamps. The world uses the latter for
+eligibility, claims and the next refresh. Standalone games and accounts
+without a zone use UTC. An expired clock cannot authorize a claim.
+
+Zone changes take effect at the current schedule's next midnight.
+Old saves keep their existing receipts. A repeated local date cannot
+reopen claimed windows. A client already running through a zone or DST
+change may need a new sign-in to refresh its gauge. The server rechecks
+every claim. The separate public profile flag has no effect on timing.
 
 The client shows the base fuel and the earned bonuses separately. The
 server credits their sum. For example, a Guru 3 with a +4 guild benefit
