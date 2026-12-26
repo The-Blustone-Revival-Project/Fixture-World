@@ -123,6 +123,12 @@ func (s *Server) acknowledge(p *Player, f url.Values, now int64) Reply {
 		if step != 0 || p.Guild.Joined == 0 {
 			return reject("Blitz requires guild membership")
 		}
+	case 39:
+		// First visit to the deployment map sends this acknowledgement
+		// before the player chooses a camp or places any defenders.
+		if step != 1 || p.Guild.Blitz.Field == nil || s.blitz.phase(now) != deployment {
+			return reject("Blitz deployment lesson unavailable")
+		}
 	case 40:
 		// Build 28010 can report 40/2 directly on entering the attack map.
 		// This dialogue grants nothing and cannot create a battle.

@@ -108,12 +108,52 @@ func (p *Player) guildLeader(g guildRow) uint32 {
 	}
 	return id
 }
+
+// Both public guilds keep their own ten frozen PV accounts. Membership
+// must resolve before the client has fetched (or even joined) a Blitz.
+const rangersPerGuild = 10
+
+type guildRanger struct {
+	id   uint32
+	name string
+}
+
+func (p *Player) guildRangers(guild int) []guildRanger {
+	if guild != 11 && guild != 12 {
+		return nil
+	}
+	first := npc.FirstRanger + uint32((guild-11)*rangersPerGuild)
+	members := make([]guildRanger, rangersPerGuild)
+	for i := range members {
+		id := first + uint32(i)
+		members[i] = guildRanger{id: id, name: npc.Name(id)}
+		if id == p.PVID {
+			// Only the isolated lab can issue a guest one of the reserved IDs.
+			// Its PV contact adapter uses the same alternate portrait ID.
+			members[i].id += 100
+		}
+	}
+	return members
+}
+
+func (p *Player) rangerGuild(id uint32) int {
+	if id < npc.FirstRanger || id > npc.LastRanger+100 {
+		return 0
+	}
+	for _, guild := range guilds {
+		if slices.ContainsFunc(p.guildRangers(guild.ID), func(r guildRanger) bool { return r.id == id }) {
+			return guild.ID
+		}
+	}
+	return 0
+}
+
 func (p *Player) guildView(g guildRow, rank int) Object {
 	if g.ID == 13 {
 		return p.charterView(rank)
 	}
 	members := []Object{{"pvid": p.guildLeader(g), "role": 1, "newbie": 0, "fc_point": 0, "contribution": captainContribution}}
-	for _, peer := range p.blitzMembers(g.ID) {
+	for _, peer := range p.guildRangers(g.ID) {
 		members = append(members, Object{"pvid": peer.id, "role": 3, "newbie": 0, "fc_point": 0, "contribution": 0})
 	}
 	total := captainContribution
@@ -198,7 +238,7 @@ func (p *Player) guild(path string, f url.Values, now int64) Reply {
 		}
 		for _, id := range ids {
 			for i, g := range available {
-				if id != p.guildLeader(g) && !(id == p.PVID && m.ID == g.ID && m.Joined != 0) && !(g.ID == 13 && m.Charter.Members[id] > 0) && p.blitzGuild(id) != g.ID {
+				if id != p.guildLeader(g) && !(id == p.PVID && m.ID == g.ID && m.Joined != 0) && !(g.ID == 13 && m.Charter.Members[id] > 0) && p.rangerGuild(id) != g.ID {
 					continue
 				}
 				guild := p.guildView(g, i+1)

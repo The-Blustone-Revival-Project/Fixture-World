@@ -2,11 +2,9 @@
 package world
 
 import (
-	"bluestone-fixture-world/internal/npc"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 )
 
@@ -116,16 +114,11 @@ func campID(id string) bool {
 }
 func campIndex(id string) int { v, _ := strconv.Atoi(id); return v - 101 }
 
-type blitzPeer struct {
-	id   uint32
-	name string
-}
-
 // Only the two public fixture guilds have synthetic entrants. Their leaders
 // stay observers. Private charters never gain members by registering.
 func (b *blitzRules) prepareField(p *Player, now int64) {
 	e := &p.Guild.Blitz
-	if e.Registered == 0 || e.Field != nil || p.Guild.Charter != nil || len(p.Stars) < 10 || monday(now) != e.Week {
+	if e.Registered == 0 || e.Field != nil || p.Guild.Charter != nil || len(p.Stars) < 10 {
 		return
 	}
 	if now <= b.calendar(now).Match+1 {
@@ -133,36 +126,22 @@ func (b *blitzRules) prepareField(p *Player, now int64) {
 	}
 }
 
-func (p *Player) blitzMembers(guild int) []blitzPeer {
-	if p.Guild.Blitz.Field == nil || guild != 11 && guild != 12 {
+// Only the selected participants deploy or earn points. The player fills
+// the last home slot, so the tenth Ranger remains in the guild as a reserve.
+// The opposing guild fields all ten. Neither captain enters the battle.
+func (p *Player) blitzRangers(guild int) []guildRanger {
+	if p.Guild.Blitz.Field == nil {
 		return nil
 	}
-	count := 10
-	if guild == p.Guild.ID {
-		count--
+	members := p.guildRangers(guild)
+	if guild == p.Guild.ID && len(members) > 0 {
+		return members[:len(members)-1]
 	}
-	peers := make([]blitzPeer, count)
-	for i := range peers {
-		slot := (guild-11)*10 + i + 1
-		id := npc.FirstRanger + uint32(slot-1)
-		name := npc.Name(id)
-		if id == p.PVID {
-			id += 100
-		}
-		peers[i] = blitzPeer{id, name}
-	}
-	return peers
+	return members
 }
-func (p *Player) blitzGuild(id uint32) int {
-	if p.Guild.Blitz.Field == nil {
-		return 0
-	}
-	for _, guild := range guilds {
-		if slices.ContainsFunc(p.blitzMembers(guild.ID), func(peer blitzPeer) bool { return peer.id == id }) {
-			return guild.ID
-		}
-	}
-	return 0
+
+func matchPhase(phase int) bool {
+	return phase >= deployment && phase <= results
 }
 
 func (s *Server) entryList(p *Player, name string, now int64) []Object {
@@ -170,11 +149,11 @@ func (s *Server) entryList(p *Player, name string, now int64) []Object {
 	// A saved weekly campaign may have points. Keep them out of the
 	// registration view just as GetInst hides the opponent and defenses.
 	var offense, defense, peerDefense int
-	if s.blitz.phase(now) >= deployment {
+	if matchPhase(s.blitz.phase(now)) {
 		offense, defense, peerDefense = e.offense(), e.defense(), 150
 	}
 	rows := []Object{{"pvid": p.PVID, "nickname": name, "total_cp": e.Power, "offense_point": offense, "defense_point": defense, "reg_dtm": e.Registered}}
-	for _, peer := range p.blitzMembers(p.Guild.ID) {
+	for _, peer := range p.blitzRangers(p.Guild.ID) {
 		rows = append(rows, Object{"pvid": peer.id, "nickname": peer.name, "total_cp": s.blitz.power, "offense_point": 0, "defense_point": peerDefense, "reg_dtm": e.Field.Joined})
 	}
 	return rows

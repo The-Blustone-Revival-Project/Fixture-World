@@ -101,7 +101,7 @@ func run(path, world, keyFile string, apply bool) error {
 			return fmt.Errorf("post-commit identity check failed for %d", id)
 		}
 	}
-	fmt.Printf("Created %d. Verified %d frozen identities with empty expired OTPs.\n", n, len(npc.IDs()))
+	fmt.Printf("Created %d. Verified %d frozen identities without game sessions.\n", n, len(npc.IDs()))
 	return nil
 }
 
@@ -119,7 +119,8 @@ func missing(db reader) ([]uint32, error) {
           EXISTS(SELECT 1 FROM accounts a JOIN nickname_claims n USING(pvid) JOIN reserved_pvids USING(pvid)
              WHERE pvid=? AND a.app_code=? AND a.nickname=? AND a.nickname_confirmed=1
              AND n.name_key=? AND n.source=? AND a.frozen=1 AND a.resume_at IS NULL
-             AND a.otp_expires_at=0 AND a.otp_server_id=0),
+             AND a.otp_expires_at=0 AND a.otp_server_id=0 AND length(a.otp_cipher)=0
+             AND NOT EXISTS(SELECT 1 FROM game_sessions s WHERE s.pvid=a.pvid)),
           EXISTS(SELECT 1 FROM reserved_pvids WHERE pvid=?) OR EXISTS(SELECT 1 FROM accounts WHERE pvid=?)
              OR EXISTS(SELECT 1 FROM nickname_claims WHERE pvid=? OR name_key=?)
              OR EXISTS(SELECT 1 FROM account_coverage WHERE pvid=?)
@@ -148,19 +149,16 @@ func seed(ctx context.Context, s *storage.SQLite) (int, error) {
 		}
 		now := time.Now().UTC()
 		for _, id := range pending {
-			// No token is issued. Use random verifier bytes and PV's normal
-			// revoked OTP format. No player login, visit or activity is simulated.
+			// Mirror PV's unused account OTP columns. The platform trigger
+			// adds the game association, but a frozen NPC never gets a
+			// game_sessions row, login token, visit or activity record.
 			var verifier [32]byte
 			rand.Read(verifier[:])
-			empty, err := s.EncryptEmptyOTP(app, id)
-			if err != nil {
-				return err
-			}
 			if _, err = tx.Exec("INSERT INTO reserved_pvids(pvid) VALUES(?)", id); err != nil {
 				return err
 			}
 			if _, err = tx.Exec(`INSERT INTO accounts(pvid,app_code,nickname,created_at,vs_hash,otp_cipher,otp_expires_at,frozen,resume_at)
-                VALUES(?,?,?,?,?,?,0,1,NULL)`, id, app, npc.Name(id), now.Unix(), verifier[:], empty); err != nil {
+                VALUES(?,?,?,?,?,?,0,1,NULL)`, id, app, npc.Name(id), now.Unix(), verifier[:], []byte{}); err != nil {
 				return err
 			}
 			if _, err = tx.Exec("INSERT INTO account_coverage(pvid,since) VALUES(?,?)", id, now.Unix()); err != nil {

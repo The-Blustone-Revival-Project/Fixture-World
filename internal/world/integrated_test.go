@@ -80,12 +80,12 @@ func TestFrozenNPCDetails(t *testing.T) {
 	}
 	who.NPCProfiles = true
 	rows := get()
-	if len(rows) != 4 || rows[0]["pvid"] != uint32(2) || rows[3]["pvid"] != uint32(6) {
+	if len(rows) != 5 || rows[0]["pvid"] != uint32(2) || rows[3]["pvid"] != uint32(6) || rows[4]["pvid"] != uint32(810001) {
 		t.Fatal("unexpected guild projection", rows)
 	}
 	p.Guild.Blitz.Field = &blitzField{Joined: 100}
 	if rows = get(); len(rows) != 5 || rows[4]["pvid"] != uint32(810001) {
-		t.Fatal("missing active Ranger")
+		t.Fatal("Blitz changed the permanent Ranger profile")
 	}
 	who.PeerVIP[2] = 0
 	if rows = get(); len(rows) != 4 || rows[0]["pvid"] != uint32(3) {

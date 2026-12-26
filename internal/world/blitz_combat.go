@@ -16,7 +16,8 @@ func (r *blitzRules) summary(p *Player, name string, own bool) Object {
 		guild = p.Guild.ID
 	}
 	def := guilds[guild-11]
-	cp, points := len(p.blitzMembers(guild))*r.power, len(p.blitzMembers(guild))*150
+	rangers := p.blitzRangers(guild)
+	cp, points := len(rangers)*r.power, len(rangers)*150
 	orders := []Object{}
 	if own {
 		cp += e.Power
@@ -31,7 +32,7 @@ func (r *blitzRules) summary(p *Player, name string, own bool) Object {
 		mvp := Object{"pvid": 0, "nickname": "", "profile": ""}
 		state := b.Camps[i]
 		if own {
-			if i == 9 {
+			if i >= len(rangers) {
 				count = 0
 			}
 			for _, team := range b.Teams {
@@ -261,7 +262,7 @@ func (r *blitzRules) reward(p *Player) Reply {
 	if personal > 0 {
 		mvp = append(mvp, Object{"pvid": p.PVID, "point": personal})
 	}
-	for _, peer := range p.blitzMembers(p.Guild.ID) {
+	for _, peer := range p.blitzRangers(p.Guild.ID) {
 		mvp = append(mvp, Object{"pvid": peer.id, "point": 150})
 	}
 	slices.SortStableFunc(mvp, func(a, b Object) int { return b["point"].(int) - a["point"].(int) })

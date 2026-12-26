@@ -50,12 +50,16 @@ func TestBlitzField(t *testing.T) {
 	}
 	members := call(t, s, "/guild/GetDetailInfo", uid, 1, "guild_id", "[11,12]").(Object)["guilds"].([]any)
 	for _, row := range members {
-		if row.(Object)["member_cnt"] != 11.0 {
+		want := 11.0
+		if row.(Object)["id"] == 11.0 {
+			want++ // The player joins the permanent captain and ten Rangers.
+		}
+		if row.(Object)["member_cnt"] != want {
 			t.Fatal("wrong guild size")
 		}
 	}
 	peer := call(t, s, "/world/GetUserDetail", uid, 1, "list", "[810001,810010,810020]").([]any)
-	if len(peer) != 2 {
+	if len(peer) != 3 {
 		t.Fatal("incorrect peer lookup")
 	}
 	run("GetSummaryInfo", 2001)
@@ -63,8 +67,12 @@ func TestBlitzField(t *testing.T) {
 	phase := func(key string) int64 { return int64(cal[key+"_begin_dtm"].(float64)) + 1 }
 	deploy, fight, calc, result := phase("deploy"), phase("combat"), phase("calc"), phase("result")
 	set(end)
+	ack(t, s, uid, 39, 1, 2001)
 	run("OccupyDefender", 2001, "camp_id", "101", "order", "2")
 	set(deploy)
+	ack(t, s, uid, 39, 0, 2001)
+	ack(t, s, uid, 39, 1, 1)
+	ack(t, s, uid, 39, 1, 1)
 	ack(t, s, uid, 40, 2, 2001)
 	if run("GetInst", 1)["enemy_guild_id"] != 12.0 {
 		t.Fatal("match missing")

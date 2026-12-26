@@ -58,7 +58,7 @@ func (p *Player) localHunter(id uint32) *Player {
 	if id != 0 && p.VeteranGiftTo == id {
 		target.Supply.GiftXP = 20
 	}
-	if p.blitzGuild(id) != 0 {
+	if p.rangerGuild(id) != 0 {
 		target.Cards = blitzHunters(id)
 		for i, c := range target.Cards {
 			target.Deck[i] = c.ID

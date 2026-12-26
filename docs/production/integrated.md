@@ -59,7 +59,8 @@ other worlds' player searches. PV's social directory is platform-wide.
 | 2 | `[NPC]Aurora` | Snow Patrol leader |
 | 3 | `[NPC]Birch` | North Star leader |
 | 5, 6 | `[NPC]Cedar`, `[NPC]Flint` | Guild applicants |
-| 810001–810020 | `[NPC]Ranger01` through `[NPC]Ranger20` | Guild Blitz roster |
+| 810001–810010 | `[NPC]Ranger01` through `[NPC]Ranger10` | Snow Patrol members |
+| 810011–810020 | `[NPC]Ranger11` through `[NPC]Ranger20` | North Star members |
 
 The guild screen asks PV for the member IDs returned by the world.
 These ordinary frozen accounts provide nicknames and PV's default portrait.
@@ -75,14 +76,14 @@ The **PV operator** runs this step. Keep the platform database and storage
 key on the trusted host. Never give either to a world owner or mount them
 in the game container. Use a disposable source copy of the exact PV revision
 running on that host. The command reuses PV's own storage and nickname code.
-Tested with Platform-V `12dc320` and Go 1.27.4. Recheck the schema when upgrading.
+Tested with Platform-V `1532fe3` and Go 1.27.4. Recheck the schema when upgrading.
 
 From the Fixture World root, with a sibling Platform-V clone and a POSIX shell:
 
 ```sh
 set -eu
 work=$(mktemp -d)
-git -C ../platformv archive 12dc320 > "$work/pv.tar"
+git -C ../platformv archive 1532fe3 > "$work/pv.tar"
 tar -xf "$work/pv.tar" -C "$work"
 mkdir "$work/cmd/fixture-npcs" "$work/internal/fixturenpc"
 cp internal/npc/roster.go "$work/internal/fixturenpc/"
@@ -120,10 +121,15 @@ Set `WORLD_NPC_PROFILES=true` for the game container after verification.
 Recreate Fixture World and check Snow Patrol's details, leader portrait
 and hunter list before joining. This switch enables the fixed NPC hunter
 details in integrated mode. It never grants access to a player's save.
-Rangers appear in the active Blitz field. Ordinary friend progress still
-requires a PV-approved friendship and a save in the same world. To roll
-back the world, disable the flag and revert its image. Leave the PV
-identities frozen so existing references continue to resolve.
+Rangers are permanent members, even before a player joins or registers
+for Blitz. A platform with all 24 frozen identities needs no new accounts.
+The tool checks for unexpected game sessions and creates none. It uses
+the current PV schema, so run the matching PV upgrade before its preflight.
+
+Ordinary friend progress still requires a PV-approved friendship and a
+save in the same world. To roll back the world, disable the flag and
+revert its image. Leave the PV identities frozen so existing references
+continue to resolve.
 
 ## Boundaries to test before release
 
@@ -311,5 +317,12 @@ Use `WORLD_BLITZ_MODE=weekly` to exercise the full UTC schedule.
 Restart the service and relaunch test clients after switching modes.
 Weekly mode expires rosters from earlier weeks on the next player
 request and resumes automatic enrollment at the Wednesday cutoff.
-The built-in guilds simulate other participants for eligible rosters.
-Player-created guilds do not gain artificial members.
+Each built-in guild has 11 permanent members including its captain.
+Joining brings the count to 12. Confirming a Blitz entry never changes
+that count. Once the player has ten stage clears and a qualifying entry,
+their guild fields the player and the first nine Rangers. Ranger10 or
+Ranger20 sits out for the home team. The opposing guild fields all ten
+Rangers. The captains stay out. Only participants contribute Blitz power,
+defend camps and appear in the results. After the event closes the guild
+members remain available for profile lookups. Player-created guilds do
+not gain artificial members.

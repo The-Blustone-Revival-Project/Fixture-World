@@ -597,7 +597,7 @@ func (p *Player) route(path string, f url.Values, who Identity, now int64) Reply
 				if who.VIP != nil && (!who.NPCProfiles || npc.Name(id) == "") {
 					continue
 				}
-				if id > 3 && !(id == 4 && (p.PVID == 2 || p.PVID == 3)) && id != p.guildPeer(0) && id != p.guildPeer(1) && p.blitzGuild(id) == 0 {
+				if id > 3 && !(id == 4 && (p.PVID == 2 || p.PVID == 3)) && id != p.guildPeer(0) && id != p.guildPeer(1) && p.rangerGuild(id) == 0 {
 					continue
 				}
 				// Only the lab has a Post Office and alternate collision IDs.

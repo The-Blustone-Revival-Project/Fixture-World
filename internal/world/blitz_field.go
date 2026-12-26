@@ -71,7 +71,9 @@ func validOrder(key, msg string) bool {
 }
 func slot(camp, order string) bool { return campID(camp) && (order == "1" || order == "2") }
 func (b *blitzField) valid(e BlitzEntry) bool {
-	if b.Joined < e.Registered || monday(b.Joined) != e.Week || len(b.Teams) > len(e.Cards)/4 {
+	// In open registration the player can reach the tenth clear in a
+	// later week. Weekly events expire in advanceBlitz before field access.
+	if b.Joined < e.Registered || len(b.Teams) > len(e.Cards)/4 {
 		return false
 	}
 	for k, v := range b.Orders {
@@ -159,8 +161,14 @@ func (b *blitzField) used(ref string) bool {
 
 func (p *Player) blitzInstance(now int64, s *Server) Object {
 	e := p.Guild.Blitz
+	phase := s.blitz.phase(now)
+	if phase > results {
+		// The weekly result window has closed. Keep the saved receipt
+		// until rollover, but stop advertising a team the player cannot see.
+		return BlitzEntry{Auto: e.Auto}.instance(0)
+	}
 	out := e.instance(p.Guild.ID)
-	if e.Field == nil || s.blitz.phase(now) < deployment {
+	if e.Field == nil || !matchPhase(phase) {
 		return out
 	}
 	out["enemy_guild_id"] = 23 - p.Guild.ID
@@ -213,7 +221,7 @@ func (s *Server) onField(p *Player, name, path string, f url.Values, now int64) 
 	e := &p.Guild.Blitz
 	b := e.Field
 	phase := s.blitz.phase(now)
-	if b == nil || phase < deployment || phase > results {
+	if b == nil || !matchPhase(phase) {
 		return reject("no active match")
 	}
 	b.expire(now)
@@ -267,7 +275,7 @@ func (s *Server) onField(p *Player, name, path string, f url.Values, now int64) 
 		}
 		return ok(Object{"camp": s.blitz.defenders(p, name, camp, side == "1", phase), "point_list": log})
 	case "/gvg/OccupyDefender", "/gvg/DeployDefender":
-		if phase != deployment || !slot(camp, order) || order == "1" && camp != "110" {
+		if phase != deployment || !slot(camp, order) || order == "1" && campIndex(camp) < len(p.blitzRangers(p.Guild.ID)) {
 			return reject("unavailable slot")
 		}
 		for _, t := range b.Teams {
@@ -321,7 +329,7 @@ func (r *blitzRules) defenders(p *Player, name, camp string, own bool, phase int
 	if own {
 		guild = p.Guild.ID
 	}
-	peers := p.blitzMembers(guild)
+	peers := p.blitzRangers(guild)
 	rows := []Object{}
 	for _, order := range []string{"1", "2"} {
 		row := Object{"order": order, "pvid": 0, "nickname": "", "defense_cnt": 0, "challenger": 0}

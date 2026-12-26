@@ -76,6 +76,16 @@ func TestProvision(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if err = run(db, world, "", false); err != nil {
+		t.Fatal("current schema preflight", err)
+	}
+	// A session on a reserved NPC is an unexpected operator change. Refuse
+	// the roster instead of overwriting it, even if the session has expired.
+	exec("INSERT INTO game_sessions(pvid,app_code,world_id,otp_cipher,otp_expires_at,login_generation) VALUES(810020,'_SR',1,X'',0,1)")
+	if err = run(db, world, "", false); err == nil {
+		t.Fatal("accepted an NPC with a game session")
+	}
+	exec("DELETE FROM game_sessions WHERE pvid=810020")
 	// Use the real PV HTTP handler with a disposable guest. Verify exact client
 	// fields and the existing social lifecycle without NPC-specific handlers.
 	call := func(op, extra string) map[string]any {

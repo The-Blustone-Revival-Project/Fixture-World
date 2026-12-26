@@ -160,10 +160,13 @@ func (s *Server) blitzRequest(p *Player, name, path string, f url.Values, now in
 	}
 	if path == "/gvg/GetRegisteredMemberList" {
 		list := []Object{}
-		if e.Registered != 0 {
+		if e.Registered != 0 && s.blitz.phase(now) <= results {
 			list = s.entryList(p, name, now)
 		}
 		return ok(Object{"list": list})
+	}
+	if s.blitz.phase(now) > results {
+		return reject("registration closed")
 	}
 	if e.Registered == 0 {
 		open, closeAt := s.window(now)
