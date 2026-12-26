@@ -122,10 +122,19 @@ func (g *equipmentPrices) load(refs map[string]json.RawMessage, items map[string
 }
 
 func (s *Server) upgradeEquipment(p *Player, path string, f url.Values) Reply {
-	c := p.trainingTarget(url.Values{"target_inst_id": f["inst_id"]})
-	slot, _ := number(f, "part")
-	if c == nil || c.Rank < 4 || slot < 1 || slot > 3 || f.Get("price_type") != "2" {
+	// A timed dispatch reserves hunter IDs and quotes its rewards at departure.
+	// Gear changes neither, even for a dispatched hunter. Keep the guided
+	// dispatch and real-time combat locks, and never consume source hunters.
+	if !p.canImproveHunter() || (p.dispatchActive() && p.Dispatch.Count == 0) {
+		return reject("equipment upgrade locked")
+	}
+	c := p.hunterTarget(f, "inst_id")
+	if c == nil || c.Rank < 4 {
 		return reject("invalid equipment target")
+	}
+	slot, valid := number(f, "part")
+	if !valid || slot < 1 || slot > 3 || f.Get("price_type") != "2" {
+		return reject("invalid equipment part or price type")
 	}
 	ref := s.strength[hunterRank{c.Ref, c.Rank}]
 	if ref == nil || len(ref.gear) == 0 {

@@ -110,13 +110,24 @@ func (c Card) skillLevels() [5]int {
 	return levels
 }
 
+func (p *Player) canImproveHunter() bool {
+	return len(p.Stars) >= 7 && p.Battle == nil && p.Club.Active == 0 && p.Search.Active == nil && p.Abyss.Active == nil
+}
+
 func (p *Player) canTrain() bool {
-	return len(p.Stars) >= 7 && p.Battle == nil && !p.dispatchActive() && p.Club.Active == 0 && p.Search.Active == nil && p.Abyss.Active == nil
+	return p.canImproveHunter() && !p.dispatchActive()
 }
 
 func (p *Player) trainingTarget(f url.Values) *Card {
-	id, valid := number(f, "target_inst_id")
-	if !valid || !p.canTrain() || slices.Contains(p.Trainers[:], id) {
+	if !p.canTrain() {
+		return nil
+	}
+	return p.hunterTarget(f, "target_inst_id")
+}
+
+func (p *Player) hunterTarget(f url.Values, field string) *Card {
+	id, valid := number(f, field)
+	if !valid || slices.Contains(p.Trainers[:], id) {
 		return nil
 	}
 	c := p.card(id)

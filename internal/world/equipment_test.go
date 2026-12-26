@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestEquipment(t *testing.T) {
@@ -156,6 +157,82 @@ func TestEquipment(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestEquipmentDuringDispatch(t *testing.T) {
+	const uid = 338
+	s := server(t, ":memory:")
+	trainedParty(t, s, uid)
+	for n := 6; n <= 7; n++ {
+		winStage(t, s, uid, n)
+	}
+	// A four-star Lily & Lyla with a new weapon and promotion-ready armor.
+	var hunter int
+	seed, err := s.Store.apply(t.Context(), uid, func(p *Player, now int64) Reply {
+		hunter = p.issue("047", 4, 0, now)
+		p.card(hunter).Equipment[1] = equipmentPart{1, 10}
+		p.Preset = [5]int{hunter}
+		p.grantStack("local_toolbox_basic", 2)
+		attr := s.strength[hunterRank{"047", 4}].attr
+		for ref, qty := range s.gear.ranks[[2]int{2, attr}].materials {
+			p.grantStack(ref, qty)
+		}
+		return ok(nil)
+	})
+	if err != nil || seed.Code != 1 {
+		t.Fatal("seed dispatch party", seed, err)
+	}
+	load := func() *Player {
+		t.Helper()
+		p, err := saved(t.Context(), s.Store.db, uid)
+		if err != nil || p == nil {
+			t.Fatal("load dispatch party", err)
+		}
+		return p
+	}
+	job := call(t, s, "/mission/Entrust", uid, 1, "stage_id", stageID(4), "cnt", "2", "is_tuto", "0", "deck_type", "2").(Object)
+	id := fmt.Sprint(job["entrust_id"])
+	before := load()
+	target := fmt.Sprint(hunter)
+	level := func(code int) {
+		t.Helper()
+		call(t, s, "/card_handler/LevelUpEquipment", uid, code, "inst_id", target, "part", "1", "price_type", "2")
+	}
+	if before.trainingTarget(url.Values{"target_inst_id": {target}}) != nil {
+		t.Fatal("dispatch must still lock ordinary training")
+	}
+	level(1)
+	running := load()
+	if running.card(hunter).Equipment[0] != (equipmentPart{1, 2}) || running.Gold != before.Gold-500 ||
+		!reflect.DeepEqual(before.Dispatch, running.Dispatch) {
+		t.Fatal("weapon level, cost or active dispatch changed unexpectedly")
+	}
+	// A failed upgrade must leave both the job and the last purchase intact.
+	level(2001)
+	call(t, s, "/mission/EndEntrust", uid, 2001, "entrust_id", id)
+	call(t, s, "/world/SetDeck", uid, 2001, "deck_info", `[{"type":2,"list":[1]}]`)
+	if !reflect.DeepEqual(load(), running) {
+		t.Fatal("failed requests mutated the save")
+	}
+
+	// The timer has elapsed but the player has not collected rewards yet.
+	s.Store.now = func() time.Time { return time.Unix(before.Dispatch.Ends, 0) }
+	call(t, s, "/card_handler/RankUpEquipment", uid, 1, "inst_id", target, "part", "2", "price_type", "2", "source_inst_ids", "null")
+	pending := load()
+	if !reflect.DeepEqual(before.Dispatch, pending.Dispatch) {
+		t.Fatal("promotion changed pending dispatch")
+	}
+	collect := func() any { return call(t, s, "/mission/EndEntrust", uid, 1, "entrust_id", id) }
+	receipt := collect()
+	if !reflect.DeepEqual(receipt, collect()) {
+		t.Fatal("dispatch retry changed receipt")
+	}
+	after := load()
+	c := after.card(hunter)
+	if c.Equipment[0] != (equipmentPart{1, 2}) || c.Equipment[1] != (equipmentPart{2, 10}) ||
+		c.XP != 2*before.Dispatch.Terms.Hunter || after.Gold != pending.Gold+2*before.Dispatch.Terms.Gold {
+		t.Fatal("settlement must preserve gear and award XP and gold once")
 	}
 }
 
