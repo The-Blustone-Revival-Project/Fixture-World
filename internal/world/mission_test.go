@@ -81,12 +81,46 @@ func TestBattleLifecycle(t *testing.T) {
 func TestGuidedArea(t *testing.T) {
 	s := server(t, ":memory:")
 	data := call(t, s, "/reference/GetArea", 5, 1).(Object)
+	tutorial := data["area"].([]any)[0].(Object)
+	if tutorial["id"] != "Z000" || tutorial["serial"] != 0.0 || len(tutorial["stage"].([]any)) != 4 || len(tutorial["achieve_reward"].([]any)) != 0 {
+		t.Fatal("guided map must have four links and no separate rewards")
+	}
+	for i, entry := range tutorial["stage"].([]any) {
+		link := entry.(Object)
+		if link["stage_id"] != guidedID(i+1) || link["area_id"] != "Z000" || link["serial"] != float64(i+1) {
+			t.Fatal(link)
+		}
+	}
 	stage := data["stage"].([]any)[0].(Object)
 	nested := data["area"].([]any)[1].(Object)
-	if stage["stage_id"] != "n_01_01" || stage["area_id"] != "Z000" || nested["id"] != stage["area_id"] || !reflect.DeepEqual(nested["stage"].([]any)[0], stage) || data["achieve_reward"].([]any)[0].(Object)["area_id"] != stage["area_id"] {
+	if stage["stage_id"] != "n_01_01" || stage["area_id"] != "Z001" || nested["id"] != stage["area_id"] || !reflect.DeepEqual(nested["stage"].([]any)[0], stage) || data["achieve_reward"].([]any)[0].(Object)["area_id"] != stage["area_id"] {
 		t.Fatal("opening area has no linked stages")
 	}
-	if call(t, s, "/lobby/GetMissionInst", 5, 1).(Object)["area_progress"].(Object)["Z000"] == nil {
+	if call(t, s, "/lobby/GetMissionInst", 5, 1).(Object)["area_progress"].(Object)["Z001"] == nil {
 		t.Fatal("missing opening area progress")
+	}
+}
+
+func TestGuidedVictoryUsesNormalStage(t *testing.T) {
+	s := server(t, ":memory:")
+	opening(t, s, 6)
+	call(t, s, startPath, 6, 2001, "stage_id", guidedID(2))
+	call(t, s, startPath, 6, 2001, "stage_id", guidedID(5))
+	for n := 1; n <= tutorialLinks; n++ {
+		start := call(t, s, startPath, 6, 1, "stage_id", guidedID(n)).(Object)
+		retry := call(t, s, startPath, 6, 1, "stage_id", stageID(n)).(Object)
+		if retry["idempotent"] != true || retry["battle_id"] != start["battle_id"] || retry["ap"] != start["ap"] {
+			t.Fatal("duplicate battle", n)
+		}
+		win := func(key string) any {
+			return call(t, s, endPath, 6, 1, "stage_id", key, "play_info", `{"clear":1}`)
+		}
+		if !reflect.DeepEqual(win(guidedID(n)), win(stageID(n))) {
+			t.Fatal("duplicate settlement", n)
+		}
+	}
+	progress := call(t, s, "/lobby/GetMissionInst", 6, 1).(Object)
+	if len(progress["stage"].([]any)) != 4 || progress["area_progress"].(Object)["Z001"].(Object)["achieve_cnt"] != float64(12) {
+		t.Fatal("tutorial credits must belong to Midgard")
 	}
 }

@@ -42,7 +42,7 @@ func TestRosterAndItems(t *testing.T) {
 	call(t, s, sync, 31, 2001, "card_inst_list", "", "item_ref_list", "[]")
 	call(t, s, sync, 31, 2001, "item_ref_list", `["missing"]`)
 	call(t, s, sync, 31, 2001)
-	grant := call(t, s, "/mission/ReqAchieveReward", 31, 1, "area_id", "Z000", "target_achieve_cnt", "10").(Object)
+	grant := call(t, s, "/mission/ReqAchieveReward", 31, 1, "area_id", "Z001", "target_achieve_cnt", "10").(Object)
 	id := fmt.Sprint(grant["item"].([]any)[0].(Object)["inst_id"])
 	s.Store.Close()
 	s = server(t, db)

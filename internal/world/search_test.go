@@ -61,7 +61,7 @@ func TestSearch(t *testing.T) {
 	}
 	start("017", "", 2001)
 	op("Retry", 2001, "ref_id", "017", "price", "10", "price_type", "1")
-	call(t, s, "/mission/ReqAchieveReward", 9, 1, "area_id", "Z000", "target_achieve_cnt", "30")
+	call(t, s, "/mission/ReqAchieveReward", 9, 1, "area_id", "Z001", "target_achieve_cnt", "30")
 	for i := 0; i < 2; i++ {
 		r := op("Retry", 1, "ref_id", "017", "price", "10", "price_type", "1")
 		if r["user"].(Object)["free_iap_qty"] != float64(20) {

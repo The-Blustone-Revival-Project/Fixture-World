@@ -228,6 +228,34 @@ limits follow the normal daily reset. The server never collects host
 bonuses automatically. Past clears stay in the save and only current
 targets appear on the map.
 
+## Cruise stages
+
+Regenerate the reference tables with `py tools/reference.py` and release
+them with the matching World build. Have players restart the client so
+a cached chest ID cannot refer to a different area. An existing save keeps
+its stage IDs and claimed chest positions. The newly added areas start
+unclaimed. No player reset is needed.
+
+The area selector lists 50 destinations of ten stages each. Midgard
+Snowfields is `Z001` (1–10), followed by Glacier (11–20) and Red Rock
+(21–30). The client hides `Z000` and uses it for the tutorial. A guided
+stage has its own map link but credits the same battle, stars and
+first-clear drops as its regular counterpart. Stage 500 is the last
+destination on `Z050`.
+
+The [catalog generator](../../tools/expedition.mjs) extends the first
+190 reference stages with 310 fixture encounters. The new regions reuse
+existing scenery and enemy groups. Their names, strength and quantities
+are provisional.
+
+Each area has chests at 10, 20 and 30 stars. The first four areas preserve
+the introductory rewards. Starting with area five, a seeded shuffle deals
+supplies, materials and recruitment tickets from separate pools. Every
+item in a pool appears before it is reshuffled. The first two tiers also
+award Rupees. The third includes 30 free Manda. Everyone sees the same
+preview for a given chest and each player can collect it once. Reopening
+the map or restarting the service does not reroll it.
+
 ## Abyss Excavation
 
 Regenerate the reference tables with `py tools/reference.py` before

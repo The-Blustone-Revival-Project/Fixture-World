@@ -38,6 +38,8 @@ func TestOrdinaryRecruit(t *testing.T) {
 		return call(t, s, "/shop/RewardGachaMileage", 34, code, "target_point", point).(Object)
 	}
 	recruit(1, 1, "0", 2001)
+	// Count cruise coupons separately from the 50-point mileage coupon.
+	tickets := 1
 	for i := 6; i <= 110; i++ {
 		winStage(t, s, 34, i)
 		if i == 14 {
@@ -48,7 +50,13 @@ func TestOrdinaryRecruit(t *testing.T) {
 			ack(t, s, 34, 36, 0, 1)
 		}
 		if i%10 == 0 {
-			call(t, s, "/mission/ReqAchieveReward", 34, 1, "area_id", areaID(i/10-1), "target_achieve_cnt", "30")
+			chest := call(t, s, "/mission/ReqAchieveReward", 34, 1, "area_id", areaID(i/10-1), "target_achieve_cnt", "30").(Object)
+			for _, raw := range chest["item"].([]any) {
+				item := raw.(Object)
+				if item["ref_id"] == "GC2" {
+					tickets += int(item["added"].(float64))
+				}
+			}
 		}
 	}
 	reward("50", 2001)
@@ -60,14 +68,20 @@ func TestOrdinaryRecruit(t *testing.T) {
 		t.Fatal("bundle")
 	}
 	reward("99", 2001)
-	id := strconv.Itoa(int(reward("50", 1)["item"].([]any)[0].(Object)["inst_id"].(float64)))
+	stack := reward("50", 1)["item"].([]any)[0].(Object)
+	if stack["added"] != 1.0 || stack["qty"] != float64(tickets) {
+		t.Fatal("milestone and cruise tickets disagree", stack)
+	}
+	id := strconv.Itoa(int(stack["inst_id"].(float64)))
 	s.Store.Close()
 	s = server(t, db)
 	reward("50", 2001)
 	checkMileage(t, s, 34, 100, 1, 0)
 	recruit(4, 1, id, 2001)
-	if recruit(1, 1, id, 1)["cost"] != float64(0) {
-		t.Fatal("coupon price")
+	for range tickets {
+		if recruit(1, 1, id, 1)["cost"] != float64(0) {
+			t.Fatal("coupon price")
+		}
 	}
 	recruit(1, 1, id, 2001)
 	guaranteed := reward("100", 1)
@@ -84,7 +98,7 @@ func TestOrdinaryRecruit(t *testing.T) {
 	}
 	recruit(1, 1, "0", 2001)
 	reward("100", 2001)
-	if len(call(t, s, "/lobby/GetCardInven", 34, 1).([]any)) != 17 {
+	if len(call(t, s, "/lobby/GetCardInven", 34, 1).([]any)) != 16+tickets {
 		t.Fatal("card conservation")
 	}
 }

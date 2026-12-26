@@ -18,7 +18,7 @@ func TestTraceLottery(t *testing.T) {
 		winStage(t, s, uid, n)
 	}
 	claim := func() []any {
-		return call(t, s, "/mission/ReqAchieveReward", uid, 1, "area_id", "Z002", "target_achieve_cnt", "10").(Object)["item"].([]any)
+		return call(t, s, "/mission/ReqAchieveReward", uid, 1, "area_id", "Z003", "target_achieve_cnt", "10").(Object)["item"].([]any)
 	}
 	rows := claim()
 	if len(rows) != 1 || len(claim()) != 0 || rows[0].(Object)["ref_id"] != "GC1" {

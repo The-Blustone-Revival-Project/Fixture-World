@@ -7,6 +7,11 @@ import (
 	"slices"
 )
 
+type chestItem struct {
+	ID  string
+	Qty int
+}
+
 type Chest struct {
 	Area  string `json:"area_id"`
 	Count int    `json:"achieve_cnt"`
@@ -62,13 +67,10 @@ func (p *Player) claimChest(f url.Values, rewards []Chest) Reply {
 	}
 	index := target/step - 1
 	gold, free := p.Gold, p.Free
-	items := []Item{}
+	items := []Object{}
 	first := chests[index] == 0
 	if first {
-		var grants []struct {
-			ID  string
-			Qty int
-		}
+		var grants []chestItem
 		if json.Unmarshal([]byte(terms.Items), &grants) != nil {
 			return Reply{14, nil}
 		}
@@ -77,12 +79,14 @@ func (p *Player) claimChest(f url.Values, rewards []Chest) Reply {
 			if item.ID == "RP1" || item.ID == "FMD1" {
 				continue
 			}
-			items = append(items, Item{ID: p.NextID, Ref: item.ID, Qty: item.Qty})
-			p.NextID++
+			// Merge into the same spendable stack as mission drops. The
+			// receipt reports both the added quantity and the current total.
+			stack := p.grantStack(item.ID, item.Qty)
+			stack["lock"] = 0
+			items = append(items, stack)
 		}
 		p.Gold += terms.Gold
 		p.Free += terms.Free
-		p.Items = append(p.Items, items...)
 		chests[index] = 1
 	}
 	return ok(Object{"area_id": area, "achieve_cnt": target, "requested_target_achieve_cnt": target, "gold": pair(gold, p.Gold), "free_iap": pair(free, p.Free),

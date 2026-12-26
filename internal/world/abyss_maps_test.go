@@ -33,7 +33,7 @@ func TestAbyssLayout(t *testing.T) {
 	areas := call(t, s, "/reference/GetArea", id, 1).(Object)
 	rows := areas["area"].([]any)
 	links := areas["stage"].([]any)
-	if len(selector) != 5 || len(rows) != 1+areaCount+5 || len(links) != stageCount+40 {
+	if len(selector) != 5 || len(rows) != 1+areaCount+5 || len(links) != cruiseLinks+40 {
 		t.Fatal("missing area or stage")
 	}
 	for i, want := range wantAbyss {
@@ -48,7 +48,7 @@ func TestAbyssLayout(t *testing.T) {
 				t.Fatalf("wrong preview %s/%d", key, k)
 			}
 		}
-		loc := links[stageCount+i*8 : stageCount+(i+1)*8]
+		loc := links[cruiseLinks+i*8 : cruiseLinks+(i+1)*8]
 		if !reflect.DeepEqual(a["stage"], loc) {
 			t.Fatalf("nested links disagree for %s", key)
 		}
@@ -235,14 +235,14 @@ func TestAbyssRejectsMismatchedReferences(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.refs[path] = data
-	if s.loadAbysses() == nil {
+	if s.loadMaps() == nil {
 		t.Fatal("accepted out-of-range Metron panel")
 	}
 	s.refs[path] = raw
 	for i, st := range s.stages {
 		if st.ID == "a_01_01" {
 			s.stages[i].Items = []string{"local_skill_metal_low"}
-			if s.loadAbysses() == nil {
+			if s.loadMaps() == nil {
 				t.Fatal("accepted metal in Cryogenic")
 			}
 			return

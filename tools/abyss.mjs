@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import { encounter } from './expedition.mjs';
 
 // Sunday is 0, as in lobby/GetAbyss.target_day. These are the ordered
 // selector panels. The panel key and the map artwork have different names.
@@ -15,19 +16,6 @@ const maps = [
   ['Golden',    'UI_SP_ST04', [0, 1, 3, 5], materials('herb', 'RP1')],
   ['Metron',    'UI_SP_ST01', [0, 2, 4, 6], [fragment, fragment, fragment]],
 ];
-
-// Retain the practice encounters and their real monster references. Only
-// the encounter IDs belong to the new area. Balance remains provisional.
-function encounter(data, base, id) {
-  const template = data.GetTargetStageMonster[base.id];
-  const waves = template.wave_list.map(wave => wave.map(unit => {
-    for (const ref of [unit.ref_id, ...(unit.show_thumbnail ?? []), ...(template.show_thumbnail ?? [])]) {
-      if (!Object.hasOwn(data.GetMonster, ref)) throw Error('Unresolved monster ' + ref + ' in ' + id);
-    }
-    return {...unit, _id: unit._id.replace(base.id, id)};
-  }));
-  return {...template, _id: waves, wave_list: waves};
-}
 
 export function addAbysses(data) {
   data.GetAbyss.list = [];

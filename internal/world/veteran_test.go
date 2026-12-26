@@ -16,7 +16,7 @@ func TestVeteranGift(t *testing.T) {
 		winStage(t, s, uid, i)
 	}
 	chest := func() Object {
-		return call(t, s, "/mission/ReqAchieveReward", uid, 1, "area_id", "Z003", "target_achieve_cnt", "20").(Object)
+		return call(t, s, "/mission/ReqAchieveReward", uid, 1, "area_id", "Z004", "target_achieve_cnt", "20").(Object)
 	}
 	ticket := chest()["item"].([]any)[0].(Object)
 	if ticket["ref_id"] != "GC6" {

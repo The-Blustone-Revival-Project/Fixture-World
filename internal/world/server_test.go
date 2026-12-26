@@ -107,10 +107,14 @@ func TestReferenceLinks(t *testing.T) {
 		t.Fatal("clock")
 	}
 	monsters := call(t, s, "/reference/GetMonster", 55, 1, "list", "[]").(Object)
-	for i := 1; i <= 10; i++ {
+	for i := 1; i <= stageCount; i++ {
 		id := stageID(i)
 		data := call(t, s, "/reference/GetTargetStageMonster", 55, 1, "stage_id", id).(Object)
-		for _, wave := range data[id].(Object)["wave_list"].([]any) {
+		waves := data[id].(Object)["wave_list"].([]any)
+		if len(waves) == 0 {
+			t.Fatal("empty encounter", id)
+		}
+		for _, wave := range waves {
 			for _, m := range wave.([]any) {
 				if monsters[m.(Object)["ref_id"].(string)] == nil {
 					t.Fatal(id)

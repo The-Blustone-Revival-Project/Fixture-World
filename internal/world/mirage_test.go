@@ -21,7 +21,7 @@ func TestMirageFloor(t *testing.T) {
 		winStage(t, s, uid, i)
 	}
 	ack(t, s, uid, 25, 0, 1)
-	call(t, s, "/mission/ReqAchieveReward", uid, 1, "area_id", "Z000", "target_achieve_cnt", "30")
+	call(t, s, "/mission/ReqAchieveReward", uid, 1, "area_id", "Z001", "target_achieve_cnt", "30")
 	peek := call(t, s, info, uid, 1, "inst_base", "1").(Object)
 	if len(peek) != 1 || peek["inst_base"].(Object)["floor"] != float64(0) {
 		t.Fatal("login started run")

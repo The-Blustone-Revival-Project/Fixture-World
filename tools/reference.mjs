@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Read only static reference definitions from the pinned community checkout.
 // Node 24 resolves its TypeScript locally. Never import state, handlers or server.
+import { addCruise } from './expedition.mjs';
 import { addAbysses } from './abyss.mjs';
 import { activityBenefits } from './activity-benefits.mjs';
 import { registerHooks } from 'node:module';
@@ -79,13 +80,6 @@ process.env.BLUSTONE_PACKAGE_NAMES = readdirSync(process.argv[2]).join(',');
 const skin = boutique.boutiqueReference();
 process.env.BLUSTONE_PACKAGE_NAMES = available;
 
-// Currency is already projected in gold and free_iap. The reward popup
-// draws these fields alongside item_list so avoid duplicate preview icons.
-const chest = row => {
-  const item_list=row.item_list.filter(item =>
-    !(item.id==="RP1" && row.gold===item.qty) && !(item.id==="FMD1" && row.free_iap===item.qty));
-  return {...row,item_list};
-};
 const fishingPolicy = terms("FISHING_CAST_POLICY");
 const bait = {item_id:"LU003",buy_limit:3,provide_qty:10,type:1,ticket_ref_id:"",ticket_qty:0,
   price_list:[1,2,3].map(buy_cnt=>({price_type:1,buy_cnt,price:6}))};
@@ -150,7 +144,7 @@ const data = {
   GetGuildContributionPoints:terms('GUILD_CONTRIBUTION_POINTS'),
   GetGuildContributionReward:[{contribution:100,reward:{gold:100,ap:0,item_list:[]}}],
   GetCard:b.starterReference.map(c=>({...c,skill:c.skill.map(trainingSkill)})),
-  GetStage:[...b.starterStages.stage,(await table('arena')).arenaStageReference()],
+  GetStage:[...b.starterStages.stage],
   GetCardBook:b.starterBookReference.filter(r=>r.target_cnt===0).flatMap(row=>{
     // FindCardBook uses lower_bound. A count above the last entry leaves
     // SetRole without a current row even if the role itself was present.
@@ -158,40 +152,20 @@ const data = {
     const count=b.starterReference.filter(c=>!row.card_role || c.base.role===row.card_role).length;
     return Array.from({length:count+1},(_,target_cnt)=>({...row,target_cnt}));
   }), GetCardRankUp:t.rankUpRows, GetCardEnhancePrice:t.trainingPrices,
-  GetMonster:b.starterMonsterTable, GetTargetStageMonster:b.starterStageMonstersByStageId,
-  GetArea:{...b.starterAreas,
-    area:b.starterAreas.area.map(area=>({...area,achieve_reward:area.achieve_reward.map(chest)})),
-    achieve_reward:b.starterAreas.achieve_reward.map(chest).map(row=>({
-    ...row,item_list:JSON.stringify(row.item_list),card_list:JSON.stringify(row.card_list)
-  }))}
+  GetMonster:b.starterMonsterTable, GetTargetStageMonster:{...b.starterStageMonstersByStageId},
 };
+
+addCruise(data, b.starterAreas);
+data.GetStage.push((await table('arena')).arenaStageReference());
 
 // Single local Fight Club payout, restricted to guests with a win last week.
 data.GetBattle.weekly_reward[0].honor=50;
 
-// CSRSceneMgr selects Z000 in the guided map. Empty areas count as cleared
-// in CSRPlayData::IsClearArea. Keep stage IDs and the serial-zero origin.
-const areaKeys = new Map(data.GetArea.area.filter(row=>row.serial>0).map(row=>
- [row.id,"Z"+String(row.serial-1).padStart(3,"0")]));
-function areaProjection(row) {
- if(Array.isArray(row)) return row.map(areaProjection);
- if(!row || typeof row !== "object") return row;
- return Object.fromEntries(Object.entries(row).map(([k,v])=>
-   [k, (k==="area_id"||k==="id") && areaKeys.has(v) ? areaKeys.get(v) : areaProjection(v)]));
-}
-data.GetArea=areaProjection(data.GetArea);
 // The Fight Club scene preloads the stage even though BattleStart supplies
 // the opposing formation. No expedition enemies belong to a player match.
 data.GetTargetStageMonster[(await table('arena')).ARENA_STAGE_ID]={
   _id:[],wave_list:[],show_thumbnail:[]
 };
-for (const [key,count,id] of [['Z002',10,'GC1'],['Z002',30,'GC11'],['Z003',10,'GC11'],['Z003',20,'GC6']]) {
-  const area=data.GetArea.area.find(row=>row.id===key);
-  const reward=area.achieve_reward.find(row=>row.achieve_cnt===count);
-  reward.item_list.push({id,qty:1});
-  data.GetArea.achieve_reward.find(row=>row.area_id===key && row.achieve_cnt===count).item_list=
-    JSON.stringify(reward.item_list);
-}
 const dir = new URL('../.local/reference/',import.meta.url);
 const itemIds = new Set(data.GetItem.item.map(x=>x.id));
 const searchStages = await table('search-stage');
@@ -208,7 +182,6 @@ lesson.period=86400;
 // One guided search pays ten Lapis traces. The lesson immediately asks
 // the player to exchange them, with no second attempt available.
 lapis.collect_qty=10;
-data.GetTargetStageMonster={...data.GetTargetStageMonster};
 addAbysses(data);
 for(const [index,id] of searchIds.entries()){
   // Keep the synthetic tiers in the same short format as the map stages.

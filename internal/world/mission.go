@@ -43,8 +43,9 @@ type Dispatch struct {
 
 func (p *Player) start(stages []Stage, f url.Values, now int64) Reply {
 	var st Stage
+	stage := cruiseStage(f.Get("stage_id"))
 	for i, v := range stages {
-		if v.ID == f.Get("stage_id") && i <= len(p.Stars) {
+		if v.ID == stage && i <= len(p.Stars) {
 			st = v
 			break
 		}
@@ -184,7 +185,7 @@ func (p *Player) complete(f url.Values) Reply {
 	default:
 		return reject("missing result")
 	}
-	stage := f.Get("stage_id")
+	stage := cruiseStage(f.Get("stage_id"))
 	b := p.Battle
 	if b == nil {
 		if prev := p.Last; prev != nil && prev.Stage == stage && prev.Clear == win {

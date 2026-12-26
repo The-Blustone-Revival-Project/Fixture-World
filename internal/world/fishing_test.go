@@ -86,7 +86,7 @@ func TestFishing(t *testing.T) {
 		return call(t, s, "/shop/BuyGlobalItem", id, code, "target_ref_id", "LU003", "item_inst_id", "0", "price_type", "1", "qty", "1").(Object)
 	}
 	buy(2001)
-	call(t, s, "/mission/ReqAchieveReward", id, 1, "area_id", "Z000", "target_achieve_cnt", "30")
+	call(t, s, "/mission/ReqAchieveReward", id, 1, "area_id", "Z001", "target_achieve_cnt", "30")
 	for n := 1; n <= 3; n++ {
 		r := buy(1)
 		if r["item"].([]any)[0].(Object)["added"] != float64(10) || r["target_inst"].(Object)["buy_cnt"].(Object)["cur"] != float64(n) {

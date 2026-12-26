@@ -40,7 +40,7 @@ func TestEquipment(t *testing.T) {
 	}
 	upgrade("1", 2001)
 	chest := func() Object {
-		return call(t, s, "/mission/ReqAchieveReward", id, 1, "area_id", "Z002", "target_achieve_cnt", "30").(Object)
+		return call(t, s, "/mission/ReqAchieveReward", id, 1, "area_id", "Z003", "target_achieve_cnt", "30").(Object)
 	}
 	ticket := chest()["item"].([]any)[0].(Object)
 	if ticket["ref_id"] != "GC11" || chest()["claimed"] != false {

@@ -29,28 +29,7 @@ type abyssMap struct {
 
 // Resolve the same tables we publish to the client. In particular, the
 // selector's three icons, the stage's item list and the payout must agree.
-func (s *Server) loadAbysses() error {
-	// Type and zero-based serial select the layout in build 28010.
-	// An event serial outside the panel set can close the client.
-	var world struct {
-		Area []struct {
-			ID         string
-			Type       int
-			Serial     int
-			Background string `json:"resource_id"`
-		}
-		Stage []struct {
-			Area   string `json:"area_id"`
-			ID     string `json:"stage_id"`
-			Serial int
-		}
-	}
-	if err := json.Unmarshal(s.refs["/reference/GetArea"], &world); err != nil {
-		return err
-	}
-	if len(world.Area) != 1+areaCount+abyssCount || len(world.Stage) != stageCount+abyssCount*abyssStages {
-		return fmt.Errorf("invalid Abyss area or stage link count")
-	}
+func (s *Server) loadAbysses(world mapCatalog) error {
 	var catalog struct {
 		List []struct {
 			ID     string
@@ -77,7 +56,7 @@ func (s *Server) loadAbysses() error {
 		return fmt.Errorf("expected %d Abyss maps and reset prices", abyssCount)
 	}
 	for i, id := range abyssIDs {
-		area := world.Area[1+areaCount+i] // serial-zero map origin and ordinary expedition maps
+		area := world.Area[1+areaCount+i] // serial-zero tutorial and ordinary expedition maps
 		if area.ID != id || area.Type != 3 || area.Serial != i || area.Background != fmt.Sprintf("ST90%dBG", i) {
 			return fmt.Errorf("invalid Abyss layout for %s", id)
 		}
@@ -111,7 +90,7 @@ func (s *Server) loadAbysses() error {
 		}
 		for slot := range m.stages {
 			key := abyssStageID(i, slot)
-			link := world.Stage[stageCount+i*abyssStages+slot]
+			link := world.Stage[cruiseLinks+i*abyssStages+slot]
 			if link.ID != key || link.Area != id || link.Serial != slot+1 {
 				return fmt.Errorf("invalid Abyss link for %s", key)
 			}

@@ -33,7 +33,7 @@ func TestJewelMine(t *testing.T) {
 		winStage(t, s, id, n)
 	}
 	hunter := ""
-	for i, zone := range []string{"Z002", "Z003"} {
+	for i, zone := range []string{"Z003", "Z004"} {
 		ticket := call(t, s, "/mission/ReqAchieveReward", id, 1, "area_id", zone, "target_achieve_cnt", []string{"30", "10"}[i]).(Object)["item"].([]any)[0].(Object)
 		card := call(t, s, "/shop/GachaPremium", id, 1, "gacha_type", "8", "cnt", "1", "item_inst_id", fmt.Sprint(ticket["inst_id"]), "bonus_level", "2").(Object)["card"].(Object)
 		hunter = fmt.Sprint(card["inst_id"])

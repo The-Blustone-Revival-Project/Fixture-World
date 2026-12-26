@@ -224,24 +224,11 @@ func (s *Server) Load(catalog, root string) error {
 			return errors.New("invalid Search terms")
 		}
 	}
-	if err := s.loadAbysses(); err != nil {
+	if err := s.loadMaps(); err != nil {
 		return err
 	}
 	if err := s.loadSearchMap(); err != nil {
 		return err
-	}
-	for i, st := range s.stages[:stageCount] {
-		if len(s.waves[st.ID]) == 0 {
-			return errors.New("missing expedition wave")
-		}
-		if i%10 == 0 {
-			for j := 0; j < 3; j++ {
-				chest := s.rewards.Chests[(i/10)*3+j]
-				if chest.Area != areaID(i/10) || chest.Count != 10*(j+1) || chest.Gold < 0 || chest.Free < 0 {
-					return errors.New("wrong expedition rewards")
-				}
-			}
-		}
 	}
 	return nil
 }
@@ -700,12 +687,6 @@ func (p *Player) done(kind, step int) bool {
 	}
 	return false
 }
-
-const areaCount = 19
-const stageCount = 10 * areaCount
-
-func stageID(n int) string    { return fmt.Sprintf("n_%02d_%02d", 1+(n-1)/10, 1+(n-1)%10) }
-func areaID(index int) string { return fmt.Sprintf("Z%03d", index) }
 
 func (p *Player) progress() Object {
 	rows := []Object{}
