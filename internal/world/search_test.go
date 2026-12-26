@@ -79,14 +79,15 @@ func TestSearch(t *testing.T) {
 	if len(op("GetInst", 1)["play_log"].([]any)) != 0 {
 		t.Fatal("reset")
 	}
-	start("local_search_card_004", "", 2001)
+	const sienna = "local_search_card_020"
+	start(sienna, "", 2001)
 	s.Store.now = func() time.Time { return time.Unix(1800000000+daySeconds, 0) }
 	op("Reward", 2001, "ref_id", "017", "inst_id", strconv.Itoa(int(expiring["inst_id"].(float64))))
 	winStage(t, s, 9, 11)
-	if len(start("local_search_card_004", lantern, 1)["consume_result"].([]any)) != 1 {
+	if len(start(sienna, lantern, 1)["consume_result"].([]any)) != 1 {
 		t.Fatal("missing spend")
 	}
-	if len(start("local_search_card_004", lantern, 1)["consume_result"].([]any)) != 0 {
+	if len(start(sienna, lantern, 1)["consume_result"].([]any)) != 0 {
 		t.Fatal("double spend")
 	}
 	if len(finish(3, 4, 1)["reward_item"].([]any)) != 4 {
@@ -100,14 +101,14 @@ func TestSearch(t *testing.T) {
 	}
 	i := strconv.Itoa(int(row["inst_id"].(float64)))
 	op("Reward", 2001, "ref_id", "017", "inst_id", i)
-	op("Reward", 2001, "ref_id", "local_search_card_004", "inst_id", "0")
-	call(t, s, "/explore/Reward", 10, 2001, "ref_id", "local_search_card_004", "inst_id", i)
+	op("Reward", 2001, "ref_id", sienna, "inst_id", "0")
+	call(t, s, "/explore/Reward", 10, 2001, "ref_id", sienna, "inst_id", i)
 	s.Store.Close()
 	s = server(t, db)
 	s.Store.now = func() time.Time { return time.Unix(1800000000+daySeconds, 0) }
-	prize := op("Reward", 1, "ref_id", "local_search_card_004", "inst_id", i)["item"].([]any)[0].(Object)
-	if prize["ref_id"] != "local_library_trace_004" || prize["added"] != 1.0 || len(op("GetInst", 1)["inst"].([]any)) != 0 {
+	prize := op("Reward", 1, "ref_id", sienna, "inst_id", i)["item"].([]any)[0].(Object)
+	if prize["ref_id"] != "local_library_trace_020" || prize["added"] != 1.0 || len(op("GetInst", 1)["inst"].([]any)) != 0 {
 		t.Fatal(prize)
 	}
-	op("Reward", 2001, "ref_id", "local_search_card_004", "inst_id", i)
+	op("Reward", 2001, "ref_id", sienna, "inst_id", i)
 }

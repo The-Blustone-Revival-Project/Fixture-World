@@ -27,6 +27,7 @@ type Server struct {
 	gear                               equipmentPrices
 	training                           trainingCatalog
 	searches                           map[string]searchOffer
+	searchTargets                      map[string]bool
 	registrationStart, registrationEnd int64
 	strength                           hunterStats
 	birth                              map[string]int
@@ -239,6 +240,9 @@ func (s *Server) Load(catalog, root string) error {
 			return errors.New("invalid Search terms")
 		}
 	}
+	if err := s.loadSearchMap(); err != nil {
+		return err
+	}
 	for i, st := range s.stages[:stageCount] {
 		if len(s.waves[st.ID]) == 0 {
 			return errors.New("missing expedition wave")
@@ -388,6 +392,10 @@ func (s *Server) handle(r *http.Request) Reply {
 		p.Supply.PlatformVIP = who.VIP
 		p.ProfileCountry = who.Country
 		p.Supply.Clock = who.Clock
+		switch path {
+		case "/lobby/Enter", "/lobby/GetItemInven", "/explore/GetRef", "/explore/GetInst":
+			s.reconcileSearch(p, now, path == "/lobby/Enter")
+		}
 		if who.Clock != nil && !who.Clock.valid(now) && (path == "/reference/GetExtra" || path == "/lobby/V2_GetSupplyInst" || strings.HasPrefix(path, "/supply/")) {
 			// A context fetched just before a day boundary may already be stale.
 			// Never fall back to a different clock for an authenticated claim.

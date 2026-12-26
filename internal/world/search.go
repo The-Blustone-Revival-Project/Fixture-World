@@ -109,22 +109,36 @@ func (x *Search) used(id string) int {
 	}
 	return n
 }
-func (x *Search) instance(wallet Object, who Identity) Object {
+func (s *Server) searchInstance(x *Search, wallet Object, who Identity) Object {
+	// Keep history in the save, but expose only references the current map can resolve.
+	plays := []searchPlay{}
+	for _, play := range x.Plays {
+		if s.searchTargets[play.Ref] {
+			plays = append(plays, play)
+		}
+	}
+	cleared := []string{}
+	for ref := range x.Cleared {
+		if s.searchTargets[ref] {
+			cleared = append(cleared, ref)
+		}
+	}
+	slices.Sort(cleared)
 	instances := []Object{}
-	if prize := x.Prize; prize != nil && !prize.Claimed {
+	if prize := x.Prize; prize != nil && !prize.Claimed && s.searchTargets[prize.Ref] {
 		instances = append(instances, Object{"inst_id": prize.Instance, "ref_id": prize.Ref, "pvid": who.PVID, "nickname": who.Name, "end_datetime": (x.Day + 1) * daySeconds, "cur_retry_cnt": 0, "cur_play_cnt": 1})
 	}
 	retries := []string{}
-	if x.Retry != "" {
+	if s.searchTargets[x.Retry] {
 		retries = append(retries, x.Retry)
 	}
 	resets := 0
 	if x.Reset {
 		resets = 1
 	}
-	return Object{"inst": instances, "play_log": append([]searchPlay{}, x.Plays...), "retry_log": retries,
+	return Object{"inst": instances, "play_log": plays, "retry_log": retries,
 		"reset_price": Object{"price": 30, "price_type": 1}, "retry_price": Object{"price": 10, "price_type": 1},
-		"reset_cnt": resets, "cooltime": (x.Day + 1) * daySeconds, "cleared_explore": slices.Sorted(maps.Keys(x.Cleared)), "user": wallet}
+		"reset_cnt": resets, "cooltime": (x.Day + 1) * daySeconds, "cleared_explore": cleared, "user": wallet}
 }
 
 func (x *Search) spent(helper string) bool {
@@ -154,7 +168,7 @@ func (s *Server) search(p *Player, path string, f url.Values, now int64, who Ide
 	id := f.Get("ref_id")
 	switch path {
 	case "/explore/GetInst":
-		return ok(x.instance(nil, who))
+		return ok(s.searchInstance(x, nil, who))
 	case "/explore/Reward":
 		prize := x.Prize
 		instance, valid := number(f, "inst_id")
@@ -208,7 +222,7 @@ func (s *Server) search(p *Player, path string, f url.Values, now int64, who Ide
 			}
 		}
 		offer, exists := s.searches[id]
-		if !exists || f.Get("price_type") != "1" || f.Get("price") != strconv.Itoa(cost) {
+		if !exists || !s.searchTargets[id] || f.Get("price_type") != "1" || f.Get("price") != strconv.Itoa(cost) {
 			return reject("invalid quote")
 		}
 		if x.LastAction != path {
@@ -235,10 +249,11 @@ func (s *Server) search(p *Player, path string, f url.Values, now int64, who Ide
 		} else if cost == 10 && x.Retry != id {
 			return reject("different retry")
 		}
-		return ok(x.instance(Object{"iap_qty": 0, "free_iap_qty": p.Free}, who))
+		return ok(s.searchInstance(x, Object{"iap_qty": 0, "free_iap_qty": p.Free}, who))
 	case "/explore/Begin", "/explore/Entrust":
 		r, exists := s.searches[id]
-		if !exists || len(p.Stars) < r.MinOrdinal || f.Get("owner") != "0" || f.Get("type") != "1" || f.Get("inst_id") != "0" {
+		resuming := path == "/explore/Begin" && x.Active != nil && x.Active.Play.Ref == id
+		if !exists || (!s.searchTargets[id] && !resuming) || len(p.Stars) < r.MinOrdinal || f.Get("owner") != "0" || f.Get("type") != "1" || f.Get("inst_id") != "0" {
 			return reject("unavailable Search")
 		}
 		if path == "/explore/Entrust" {

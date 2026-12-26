@@ -204,3 +204,19 @@ Regenerate the private tables with `py tools/reference.py` before upgrading
 from the two-delivery version. Deploy the new tables with the server and
 restart the client to refresh its references. Existing saves retain their
 first two delivery receipts until midnight.
+
+## Searching Hunter
+
+The [ordinary search map](../../internal/world/search_map.go) follows the
+30 portraits from the village to the summit. Fixture World orders the
+`/explore/GetRef` rows and numbers their display serials from 1 to 30.
+Lapis keeps tutorial reference `017`. Joy precedes Locke at the turn.
+The complete catalog still supplies recruitment and trace exchanges.
+Existing exported tables work without regeneration.
+
+After an update, restart the client to reload the map. An in-progress run
+on a removed node can finish before the next lobby entry. If it remains
+unfinished at lobby entry, the player recovers the spent capsules and
+the helper becomes available again. The server credits any unclaimed,
+unexpired host trace for a removed node once. Past clears stay in the save
+and only current targets appear on the map.
