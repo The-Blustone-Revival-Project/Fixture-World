@@ -10,11 +10,12 @@ import (
 )
 
 func TestAirportEntryVariants(t *testing.T) {
+	var s Server
 	for _, first := range []int{0, 1} {
 		p := fresh(1, 100)
 		clear := func(step, want int) {
 			t.Helper()
-			got := p.acknowledge(url.Values{"type": {"1"}, "step": {strconv.Itoa(step)}}, 100)
+			got := s.acknowledge(p, url.Values{"type": {"1"}, "step": {strconv.Itoa(step)}}, 100)
 			if got.Code != want {
 				t.Fatalf("first %d step %d: %v", first, step, got)
 			}

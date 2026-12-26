@@ -11,7 +11,7 @@ import (
 )
 
 func TestEventCalendar(t *testing.T) {
-	s := server(t, ":memory:")
+	s := weeklyServer(t, ":memory:")
 	open, end := s.window(1800000000)
 	clock := open
 	s.Store.now = func() time.Time { return time.Unix(clock, 0) }

@@ -13,7 +13,7 @@ import (
 func TestBlitzField(t *testing.T) {
 	const uid = 81
 	db := filepath.Join(t.TempDir(), "blitz.db")
-	s := server(t, db)
+	s := weeklyServer(t, db)
 	open, end := s.window(1800000000)
 	set := func(sec int64) { s.Store.now = func() time.Time { return time.Unix(sec, 0) } }
 	run := func(op string, code int, fields ...string) Object {
@@ -65,6 +65,7 @@ func TestBlitzField(t *testing.T) {
 	set(end)
 	run("OccupyDefender", 2001, "camp_id", "101", "order", "2")
 	set(deploy)
+	ack(t, s, uid, 40, 2, 2001)
 	if run("GetInst", 1)["enemy_guild_id"] != 12.0 {
 		t.Fatal("match missing")
 	}
@@ -102,6 +103,34 @@ func TestBlitzField(t *testing.T) {
 		t.Fatal("duplicate deployment")
 	}
 	set(fight)
+	// Holding registration on a saved weekly deployment must not expose
+	// scores or allow commands, and must not destroy the saved formation.
+	if err := s.SetBlitzMode("registration"); err != nil {
+		t.Fatal(err)
+	}
+	if inst := run("GetInst", 1); inst["enemy_guild_id"] != 0.0 || len(inst["deployed_list"].([]any)) != 0 {
+		t.Fatal("registration showed a live match")
+	}
+	for _, row := range entries() {
+		if row.(Object)["defense_point"] != 0.0 || row.(Object)["offense_point"] != 0.0 {
+			t.Fatal("weekly points leaked into registration")
+		}
+	}
+	ack(t, s, uid, 40, 2, 2001)
+	run("GetStrategy", 2001)
+	run("GetSummaryInfo", 2001)
+	run("OccupyDefender", 2001, "camp_id", "101", "order", "1")
+	run("CombatReady", 2001, "camp_id", "101", "order", "1")
+	run("GetResult", 2001)
+	if err := s.SetBlitzMode("weekly"); err != nil {
+		t.Fatal(err)
+	}
+	if len(run("GetInst", 1)["deployed_list"].([]any)) != 1 {
+		t.Fatal("saved formation lost")
+	}
+	ack(t, s, uid, 40, 0, 2001)
+	ack(t, s, uid, 40, 2, 1)
+	ack(t, s, uid, 40, 2, 1)
 	deployTeam(2001, defense)
 	run("GetResult", 2001)
 	ready := func(id string, code int) Object {
@@ -126,7 +155,7 @@ func TestBlitzField(t *testing.T) {
 	}
 	begin(`["003"]`, 2001)
 	s.Store.Close()
-	s = server(t, db)
+	s = weeklyServer(t, db)
 	set(fight + 1)
 	finish := func(my, enemy string, code int) Object {
 		t.Helper()
@@ -187,7 +216,7 @@ func TestBlitzField(t *testing.T) {
 	inventory := func() any { return call(t, s, "/lobby/GetItemInven", uid, 1) }
 	before := inventory()
 	s.Store.Close()
-	s = server(t, db)
+	s = weeklyServer(t, db)
 	set(result + 1)
 	if run("GetResult", 1)["reward"] != nil || !reflect.DeepEqual(before, inventory()) {
 		t.Fatal("paid twice")

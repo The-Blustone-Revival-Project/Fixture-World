@@ -291,3 +291,25 @@ next week's boosted hunters on a separate four-week cycle. The roster
 order, 15% bonus, score conversion, opponent strength and rewards are
 fixture choices in `internal/world/mirage_catalog.go`. Regenerate the
 local reference data after updating.
+
+## Guild Blitz registration
+
+Fixture World keeps participation open by default. Leave
+`WORLD_BLITZ_MODE` unset or set it to `registration`. Joining a guild
+does not enroll a player. Confirming participation saves the roster
+across restarts and Mondays. Leaving the guild removes that entry.
+
+The client computes its own phase and always displays a timer. Each
+`/gvg/GetRef` refresh places matching four weeks beyond the usual
+weekly cutoff. The countdown can grow on refresh. It does not promise
+a match. A client left running past its cached cutoff may need a
+restart. The automatic participation preference is saved, but there
+is no deadline to trigger it. Existing weekly defenses and scores stay
+out of view. No deployment, attacks or reward claims are available.
+
+Use `WORLD_BLITZ_MODE=weekly` to exercise the full UTC schedule.
+Restart the service and relaunch test clients after switching modes.
+Weekly mode expires rosters from earlier weeks on the next player
+request and resumes automatic enrollment at the Wednesday cutoff.
+The built-in guilds simulate other participants for eligible rosters.
+Player-created guilds do not gain artificial members.

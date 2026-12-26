@@ -79,6 +79,10 @@ func main() {
 		}
 	}
 	game := &world.Server{Store: store, Validate: validate, Log: log}
+	if err = game.SetBlitzMode(os.Getenv("WORLD_BLITZ_MODE")); err != nil {
+		log.Error("invalid_blitz_mode", "reason", err)
+		os.Exit(1)
+	}
 	if err = game.Load("/contracts.json", "/reference"); err != nil {
 		log.Error("reference_load_failed", "reason", err)
 		os.Exit(1)

@@ -99,23 +99,23 @@ func (s *Server) blitzRoster(p *Player, when int64) (BlitzEntry, bool) {
 	return e, len(e.Cards) > 0
 }
 
-// Both boundaries are derived from the same GetRef calendar as the client.
-func (s *Server) window(now int64) (int64, int64) {
-	base := monday(now)
-	return base + s.registrationStart, base + s.registrationEnd
-}
-
 func (s *Server) advanceBlitz(p *Player, now int64) bool {
 	e := &p.Guild.Blitz
 	week := monday(now)
 	if e.Week > week || e.Registered > now {
 		return false
 	}
+	// Keep the saved roster and auto preference across Mondays. Without
+	// a closing deadline there is no automatic enrollment or match.
+	if !s.blitz.weekly {
+		s.blitz.prepareField(p, now)
+		return true
+	}
 	if e.Week != week {
 		*e = BlitzEntry{Auto: e.Auto, EnabledAt: e.EnabledAt, Week: week}
 	}
 	if !e.Auto || e.Registered != 0 {
-		p.prepareField(now, s.registrationEnd)
+		s.blitz.prepareField(p, now)
 		return true
 	}
 	_, closeAt := s.window(now)
@@ -132,13 +132,15 @@ func (s *Server) advanceBlitz(p *Player, now int64) bool {
 		return false
 	}
 	*e = team
-	p.prepareField(closeAt, s.registrationEnd)
+	s.blitz.prepareField(p, closeAt)
 	return true
 }
 func (s *Server) blitzRequest(p *Player, name, path string, f url.Values, now int64) Reply {
 	m := &p.Guild
 	e := &m.Blitz
 	switch path {
+	case "/gvg/GetRef":
+		return s.blitz.reference(now)
 	case "/gvg/GetInst":
 		return ok(p.blitzInstance(now, s))
 	case "/gvg/ToggleAutoRegister":
@@ -176,7 +178,7 @@ func (s *Server) blitzRequest(p *Player, name, path string, f url.Values, now in
 			return ok(planned.instance(m.ID))
 		}
 		*e = planned
-		p.prepareField(now, s.registrationEnd)
+		s.blitz.prepareField(p, now)
 	}
 	return ok(p.blitzInstance(now, s))
 }

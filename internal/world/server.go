@@ -22,18 +22,17 @@ import (
 // Server shares immutable reference tables across requests. Player state
 // lives exclusively in Store. Load must finish before serving the first call.
 type Server struct {
-	abysses                            [abyssCount]abyssMap
-	fuel                               fuelBenefits
-	blitz                              blitzRules
-	gear                               equipmentPrices
-	training                           trainingCatalog
-	searches                           map[string]searchOffer
-	searchTargets                      map[string]bool
-	registrationStart, registrationEnd int64
-	strength                           hunterStats
-	birth                              map[string]int
-	itemPrices                         map[string]int
-	rewards                            struct {
+	abysses       [abyssCount]abyssMap
+	fuel          fuelBenefits
+	blitz         blitzRules
+	gear          equipmentPrices
+	training      trainingCatalog
+	searches      map[string]searchOffer
+	searchTargets map[string]bool
+	strength      hunterStats
+	birth         map[string]int
+	itemPrices    map[string]int
+	rewards       struct {
 		Chests []Chest `json:"achieve_reward"`
 	}
 	Store           *Store
@@ -98,27 +97,11 @@ func (s *Server) Load(catalog, root string) error {
 	if err != nil || json.Unmarshal(raw, &s.searches) != nil || len(s.searches) == 0 {
 		return errors.New("missing Search offers")
 	}
-	for name, target := range map[string]any{"Fishing": &s.village.Fishing, "Blitz": &s.village.Blitz, "Explore": &s.village.Explore, "episodes": &s.episodes, "stock": &s.stock, "mirage": &s.ruins} {
+	for name, target := range map[string]any{"Fishing": &s.village.Fishing, "Blitz": &s.blitz.raw, "Explore": &s.village.Explore, "episodes": &s.episodes, "stock": &s.stock, "mirage": &s.ruins} {
 		data, e := os.ReadFile(filepath.Join(root, name+".json"))
 		if e != nil || json.Unmarshal(data, target) != nil {
 			return fmt.Errorf("missing %s", name)
 		}
-	}
-	var schedule struct {
-		GVG struct {
-			Start int64 `json:"register_begin_dtm"`
-			End   int64 `json:"matching_begin_dtm"`
-			Next  int64 `json:"next_gvg_dtm"`
-		}
-	}
-	if err := json.Unmarshal(s.village.Blitz, &schedule); err != nil {
-		return err
-	}
-	cal := schedule.GVG
-	s.registrationStart = 604800 + cal.Start + 1 - cal.Next
-	s.registrationEnd = 604800 + cal.End + 1 - cal.Next
-	if s.registrationStart < 0 || s.registrationStart >= s.registrationEnd || s.registrationEnd >= 604800 {
-		return errors.New("invalid Blitz schedule")
 	}
 	for path := range s.catalog {
 		if !strings.HasPrefix(path, "/reference/") && path != "/dailyquest/GetRefList" {
@@ -439,7 +422,7 @@ func (s *Server) handle(r *http.Request) Reply {
 				return reject("invalid Blitz registration")
 			}
 		}
-		if strings.HasPrefix(path, "/gvg/") && path != "/gvg/GetRef" {
+		if strings.HasPrefix(path, "/gvg/") {
 			return s.blitzRequest(p, who.Name, path, f, now)
 		}
 		if today := now / daySeconds; today > p.Journal.Day {
@@ -500,7 +483,7 @@ func (s *Server) handle(r *http.Request) Reply {
 			if f.Get("type") == "37" && f.Get("step") == "1" {
 				return s.exchange(p, f, now, true)
 			}
-			return p.acknowledge(f, now)
+			return s.acknowledge(p, f, now)
 		case "/explore/GetInst", "/abyss/GetHelperList", "/explore/Begin", "/explore/End", "/explore/Retry", "/explore/Reset", "/explore/Entrust", "/explore/Reward":
 			return s.search(p, path, f, now, who)
 		case "/lobby/GetFrontbanner":

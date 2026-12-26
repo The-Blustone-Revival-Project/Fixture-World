@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/url"
 	"strings"
-	"time"
 )
 
 type Village struct {
@@ -14,7 +13,6 @@ type Village struct {
 		Pools  []Object
 		Prices []Object
 	}
-	Blitz   json.RawMessage
 	Explore json.RawMessage
 }
 
@@ -23,30 +21,6 @@ func monday(now int64) int64 {
 	return (day - (day+3)%7) * 86400
 }
 
-// Blitz is exported at a fixed Monday. Shift its phase boundaries together,
-// preserving the native end-of-interval convention and the weekly ID.
-func (v Village) blitz(now int64) Reply {
-	var rows Object
-	if json.Unmarshal(v.Blitz, &rows) != nil {
-		return Reply{14, nil}
-	}
-	cal, valid := rows["gvg"].(Object)
-	if !valid {
-		return Reply{14, nil}
-	}
-	begin := monday(now)
-	base, valid := cal["next_gvg_dtm"].(float64)
-	if !valid {
-		return Reply{14, nil}
-	}
-	for k, x := range cal {
-		if strings.HasSuffix(k, "_dtm") {
-			cal[k] = begin + 604800 + int64(x.(float64)-base)
-		}
-	}
-	cal["id"] = time.Unix(begin, 0).UTC().Format("blitz-2006-01-02")
-	return ok(rows)
-}
 func (v Village) arrival(p *Player, path string, f url.Values, who Identity, now int64) Reply {
 	switch path {
 	case "/fishing/GetRecord", "/fishing/GetInven", "/fishing/Begin", "/fishing/EndWithSell", "/fishing/SellFish":
@@ -69,8 +43,6 @@ func (v Village) arrival(p *Player, path string, f url.Values, who Identity, now
 		return reject("unknown fish")
 	case "/explore/GetRef":
 		return ok(v.Explore)
-	case "/gvg/GetRef":
-		return v.blitz(now)
 	case "/lobby/GetNotiInfo":
 		return p.villageNotices(f, now)
 	case "/scheduler/RefreshFuel":

@@ -27,7 +27,7 @@ func (p *Player) issue(ref string, rank, xp int, now int64) int {
 	return id
 }
 
-func (p *Player) acknowledge(f url.Values, now int64) Reply {
+func (s *Server) acknowledge(p *Player, f url.Values, now int64) Reply {
 	kind, k := number(f, "type")
 	step, n := number(f, "step")
 	if !k || !n {
@@ -122,6 +122,12 @@ func (p *Player) acknowledge(f url.Values, now int64) Reply {
 	case 38:
 		if step != 0 || p.Guild.Joined == 0 {
 			return reject("Blitz requires guild membership")
+		}
+	case 40:
+		// Build 28010 can report 40/2 directly on entering the attack map.
+		// This dialogue grants nothing and cannot create a battle.
+		if step != 2 || p.Guild.Blitz.Field == nil || s.blitz.phase(now) != combat {
+			return reject("Blitz attack lesson unavailable")
 		}
 	case 24:
 		// CSRTableCardList sends this on first entry, independently of the gym steps.
