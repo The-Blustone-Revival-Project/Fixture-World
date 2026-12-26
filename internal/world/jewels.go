@@ -243,7 +243,7 @@ func (p *Player) polish(f url.Values) Reply {
 			continue
 		}
 		fee := 250 * (j.Level + 1)
-		if j.Level == 15 || fee*tries > p.Gold || j.Hunter != 0 && p.jewelBusy() {
+		if j.Level == 15 || fee*tries > p.Gold || j.Hunter != 0 && p.loadoutLocked() {
 			return reject("polish unavailable")
 		}
 		j.Level++
@@ -253,15 +253,17 @@ func (p *Player) polish(f url.Values) Reply {
 	return reject("unknown jewel")
 }
 
-func (p *Player) jewelBusy() bool {
-	return p.Battle != nil || p.Abyss.Active != nil || p.Search.Active != nil || p.Club.Active != 0 || p.dispatchActive()
-}
-
 func (p *Player) mountJewels(f url.Values) Reply {
-	c := p.trainingTarget(f)
-	mode := f.Get("price_type")
-	if c == nil || c.Rank < 4 || p.jewelBusy() || mode != "0" && mode != "1" && mode != "2" {
+	if !p.canImproveHunter() {
+		return reject("jewel mount locked")
+	}
+	c := p.hunterTarget(f, "target_inst_id")
+	if c == nil || c.Rank < 4 {
 		return reject("invalid mount target")
+	}
+	mode := f.Get("price_type")
+	if mode != "0" && mode != "1" && mode != "2" {
+		return reject("invalid mount price type")
 	}
 	var raw map[string][]json.Number
 	if json.Unmarshal([]byte(f.Get("combination")), &raw) != nil || len(raw) != 3 {

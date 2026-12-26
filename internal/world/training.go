@@ -110,10 +110,19 @@ func (c Card) skillLevels() [5]int {
 	return levels
 }
 
-func (p *Player) canImproveHunter() bool {
-	return len(p.Stars) >= 7 && p.Battle == nil && p.Club.Active == 0 && p.Search.Active == nil && p.Abyss.Active == nil
+// A timed dispatch reserves hunter IDs and fixes the rewards at departure.
+// Skills, gear and jewels can change without affecting settlement. Keep
+// the guided dispatch and active combat locks until those activities end.
+func (p *Player) loadoutLocked() bool {
+	return p.Battle != nil || p.Club.Active != 0 || p.Search.Active != nil || p.Abyss.Active != nil ||
+		(p.dispatchActive() && p.Dispatch.Count == 0)
 }
 
+func (p *Player) canImproveHunter() bool {
+	return len(p.Stars) >= 7 && !p.loadoutLocked()
+}
+
+// Training that can consume or replace a hunter still requires an idle party.
 func (p *Player) canTrain() bool {
 	return p.canImproveHunter() && !p.dispatchActive()
 }
@@ -138,7 +147,10 @@ func (p *Player) hunterTarget(f url.Values, field string) *Card {
 }
 
 func (g trainingCatalog) skill(p *Player, path string, f url.Values) Reply {
-	c := p.trainingTarget(f)
+	if !p.canImproveHunter() {
+		return reject("skill upgrade locked")
+	}
+	c := p.hunterTarget(f, "target_inst_id")
 	if c == nil {
 		return reject("hunter unavailable")
 	}

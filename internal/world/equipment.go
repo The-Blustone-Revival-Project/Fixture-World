@@ -122,10 +122,7 @@ func (g *equipmentPrices) load(refs map[string]json.RawMessage, items map[string
 }
 
 func (s *Server) upgradeEquipment(p *Player, path string, f url.Values) Reply {
-	// A timed dispatch reserves hunter IDs and quotes its rewards at departure.
-	// Gear changes neither, even for a dispatched hunter. Keep the guided
-	// dispatch and real-time combat locks, and never consume source hunters.
-	if !p.canImproveHunter() || (p.dispatchActive() && p.Dispatch.Count == 0) {
+	if !p.canImproveHunter() {
 		return reject("equipment upgrade locked")
 	}
 	c := p.hunterTarget(f, "inst_id")

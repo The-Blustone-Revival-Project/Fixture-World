@@ -10,6 +10,90 @@ import (
 	"time"
 )
 
+func TestHunterLoadoutLocks(t *testing.T) {
+	for name, p := range map[string]Player{
+		"guided dispatch": {Dispatch: &Dispatch{}},
+		"mission":         {Battle: &Battle{}},
+		"fight club":      {Club: Club{Active: 1}},
+		"search":          {Search: Search{Active: &searchRun{}}},
+		"abyss":           {Abyss: Excavation{Active: &Battle{}}},
+	} {
+		if !p.loadoutLocked() {
+			t.Errorf("%s allowed loadout changes", name)
+		}
+	}
+}
+
+func TestDispatchedHunterUpgrades(t *testing.T) {
+	const uid = 37
+	s := server(t, ":memory:")
+	trainedParty(t, s, uid)
+	for n := 6; n <= 7; n++ {
+		winStage(t, s, uid, n)
+	}
+	var hunter int
+	seed, err := s.Store.apply(t.Context(), uid, func(p *Player, now int64) Reply {
+		hunter = p.issue("047", 4, 0, now)
+		p.issue("046", 4, 0, now) // Second four-star hunter unlocks the Jewel Mine.
+		p.Preset = [5]int{hunter}
+		return ok(nil)
+	})
+	if err != nil || seed.Code != 1 {
+		t.Fatal("seed party", seed, err)
+	}
+	call(t, s, "/tuto/Clear", uid, 1, "type", "49", "step", "0")
+	draw := call(t, s, "/gem/DailyFreeGacha", uid, 1, "effect_id", "1").(Object)
+	gem := fmt.Sprint(draw["gem"].([]any)[0].(Object)["inst_id"])
+	call(t, s, "/mission/Entrust", uid, 1, "stage_id", stageID(4), "cnt", "2", "is_tuto", "0", "deck_type", "2")
+	load := func() *Player {
+		t.Helper()
+		p, err := saved(t.Context(), s.Store.db, uid)
+		if err != nil || p == nil {
+			t.Fatal("load dispatch", err)
+		}
+		return p
+	}
+	target := fmt.Sprint(hunter)
+	job := load().Dispatch
+
+	call(t, s, "/gym/MultiSkillUp", uid, 1, "target_inst_id", target, "mulit_skill_up_count", "[1,0,0,0,0]")
+	call(t, s, "/gym/SkillUp", uid, 1, "target_inst_id", target, "skill_idx", "1")
+	if load().card(hunter).skillLevels()[0] != 3 {
+		t.Fatal("skill upgrades did not persist")
+	}
+
+	put := func(slots, price string, code int) {
+		t.Helper()
+		grid := fmt.Sprintf(`{"weapons":[%s],"armors":[0,0],"accessories":[0,0]}`, slots)
+		call(t, s, "/card_handler/EquipGem", uid, code, "target_inst_id", target, "price_type", price, "combination", grid)
+	}
+	before := load().Gold
+	put("0,"+gem, "0", 2001) // Second socket still locked.
+	put(gem+",0", "0", 1)
+	call(t, s, "/gem/LevelUp", uid, 1, "inst_id", gem, "max_tries", "1")
+	put("0,0", "0", 2001) // A mounted jewel cannot be removed for free.
+	state := load()
+	mounted := state.Mine.Owned[0]
+	if mounted.Hunter != hunter || mounted.Position != 1 || mounted.Level != 2 || state.Gold != before-500 {
+		t.Fatal("mounted jewel, polish or fee changed unexpectedly")
+	}
+
+	s.Store.now = func() time.Time { return time.Unix(job.Ends, 0) }
+	put("0,0", "2", 1)
+	put(gem+",0", "0", 1)
+	if p := load(); p.Gold != before-5500 || p.Mine.Owned[0] != mounted {
+		t.Fatal("pending dispatch lost the jewel or charged the wrong fee")
+	}
+	if !reflect.DeepEqual(job, load().Dispatch) {
+		t.Fatal("upgrades changed the dispatch")
+	}
+	call(t, s, "/mission/EndEntrust", uid, 1, "entrust_id", fmt.Sprint(job.ID))
+	p := load()
+	if p.card(hunter).skillLevels()[0] != 3 || p.Mine.Owned[0].Hunter != hunter || p.card(hunter).XP != 2*job.Terms.Hunter {
+		t.Fatal("collection must preserve upgrades and grant dispatch XP")
+	}
+}
+
 func TestOrdinaryDispatch(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "jobs.db")
 	s := server(t, db)
