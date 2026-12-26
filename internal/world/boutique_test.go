@@ -7,6 +7,18 @@ import (
 	"testing"
 )
 
+// Keep purchase tests independent of the daily sign-in calendar.
+func seedFreeManda(t *testing.T, s *Server, uid uint32, amount int) {
+	t.Helper()
+	r, err := s.Store.apply(t.Context(), uid, func(p *Player, _ int64) Reply {
+		p.Free = amount
+		return ok(nil)
+	})
+	if err != nil || r.Code != 1 {
+		t.Fatal("fund test wallet", r, err)
+	}
+}
+
 func TestBoutique(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "wardrobe.db")
 	s := server(t, db)
@@ -24,7 +36,7 @@ func TestBoutique(t *testing.T) {
 		return call(t, s, "/skin/Buy", 9, code, "ref_id", ref, "type", "1", "value", price).(Object)
 	}
 	buy(ref, "1", 2001)
-	call(t, s, "/supply/LoginBonusReward", 9, 1, "target_cnt", "1")
+	seedFreeManda(t, s, 9, 5)
 	buy(ref, "0", 2001)
 	buy("C004A", "1", 2001)
 	result := buy(ref, "1", 1)

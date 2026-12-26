@@ -4,7 +4,6 @@ package world
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"math/rand/v2"
 	"net/url"
 )
@@ -103,7 +102,6 @@ type gift struct {
 var welcome = [...]gift{{gold: 500}, {ap: 20}, {gold: 750}, {free: 10}, {ap: 30}, {gold: 1000}, {hunter: "001"}}
 var regular = gift{gold: 100}
 var weekly = gift{free: 10}
-var loginGift = gift{free: 5}
 var fuelGift = gift{ap: 20}
 
 var summitPool = [...]gift{{gold: 750}, {ap: 30}, {free: 5}}
@@ -155,7 +153,7 @@ func supplyReference() Object {
 		r := regular.reference(i)
 		r["type"] = 1
 		attend = append(attend, r)
-		login = append(login, loginGift.reference(i))
+		login = append(login, dailySignIn[i-1].reference(i))
 		if i%7 == 0 {
 			progress = append(progress, weekly.reference(i))
 		}
@@ -328,15 +326,7 @@ func (p *Player) supply(path string, f url.Values, now int64) Reply {
 		if c.LoginClaimed || day != c.Login+1 || day > cycleDay {
 			return reject("bonus unavailable")
 		}
-		c.Login++
-		c.LoginClaimed = true
-		reward := p.collect(loginGift, now)
-		if c.PlatformVIP == nil {
-			reward["user"].(Object)["vip_exp"] = pair(c.veteranXP()-20, c.veteranXP())
-		}
-		out := Object{"reward": reward, "inst": c.bonus()}
-		maps.Copy(out, p.quests())
-		return ok(out)
+		return p.collectLoginReward(dailySignIn[day-1], now)
 	}
 	return reject("unknown supply")
 }

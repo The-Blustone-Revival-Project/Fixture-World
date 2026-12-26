@@ -218,6 +218,11 @@ func (s *Server) Load(catalog, root string) error {
 	if !s.ruins.valid(s) {
 		return errors.New("invalid Mirage references")
 	}
+	for i, reward := range dailySignIn {
+		if _, exists := s.itemPrices[reward.Ref]; !exists || reward.Qty <= 0 {
+			return fmt.Errorf("invalid daily sign-in reward for day %d", i+1)
+		}
+	}
 	for _, chapter := range s.episodes.Chapters {
 		for _, item := range chapter.Items {
 			if _, exists := s.itemPrices[item.Ref]; !exists || item.Qty <= 0 {

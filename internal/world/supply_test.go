@@ -58,7 +58,8 @@ func TestSupply(t *testing.T) {
 		t.Fatal("missing day seven hunter")
 	}
 	u := call(t, s, "/lobby/Enter", 14, 1).(Object)["user"].(Object)
-	if u["vip_exp"] != float64(140) || u["gold"] != float64(12950) || u["free_iap_qty"] != float64(55) || u["ap"] != float64(100) {
+	if u["vip_exp"] != float64(140) || u["gold"] != float64(22950) ||
+		u["free_iap_qty"] != float64(70) || u["ap"] != float64(250) || u["bp"] != float64(16) {
 		t.Fatal(u)
 	}
 	if len(call(t, s, inst, 15, 1).(Object)["attend"].(Object)["attend_newbie_log"].([]any)) != 0 {

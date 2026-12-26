@@ -52,7 +52,7 @@ func TestTimedRecruit(t *testing.T) {
 	const free = "/gacha_period/DrawGacha"
 	const dress = "/skin/Gacha"
 	draw(regular, offer, offer, "1", "2", 2001)
-	call(t, s, "/supply/LoginBonusReward", uid, 1, "target_cnt", "1")
+	seedFreeManda(t, s, uid, 5)
 	draw(regular, offer, period, "1", "2", 2001)
 	draw(regular, period, period, "1", "2", 2001)
 	draw(regular, offer, offer, "11", "2", 2001)
