@@ -260,6 +260,16 @@ func Open(path string, now func() time.Time) (*Store, error) {
 		db.Close()
 		return nil, err
 	}
+	// Backfill every save, including inactive players, before admitting traffic.
+	// A single SQLite statement is atomic. Edit the JSON in place so unknown
+	// fields, local IDs, references and the allocator survive the migration.
+	// This random prefix is an identifier, never a credential.
+	if _, err = db.Exec(`UPDATE players
+		SET state=CAST(json_set(CAST(state AS TEXT),'$.instance_namespace',lower(hex(randomblob(16)))) AS BLOB)
+		WHERE coalesce(json_extract(CAST(state AS TEXT),'$.instance_namespace'),'')=''`); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate player instance namespaces: %w", err)
+	}
 	if err = mailgrant.Install(context.Background(), db); err != nil {
 		db.Close()
 		return nil, err

@@ -2,6 +2,7 @@
   "spiffe://blustone.local/adapter-a": [
     "create",
     "lookup",
+    "binding:platform",
     "revoke",
     "invalidate",
     "replay",
@@ -11,6 +12,7 @@
   "spiffe://blustone.local/adapter-b": [
     "create",
     "lookup",
+    "binding:platform",
     "revoke",
     "invalidate",
     "replay",

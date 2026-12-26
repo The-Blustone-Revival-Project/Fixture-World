@@ -35,7 +35,7 @@ func TestFixturePrivateContacts(t *testing.T) {
 		t.Fatal(ids)
 	}
 	for _, code := range []int{400, 401, 403, 503} {
-		r := httptest.NewRequest("POST", "/internal/accounts/v1/validate", nil)
+		r := httptest.NewRequest("POST", "/internal/fixture/v1/resolve-player-context", nil)
 		r.Header.Set("X-Fixture-Contacts", "accepted")
 		r.Header.Set("X-Fixture-Mail", "welcome")
 		r.Header.Set("X-Fixture-Offer", "issue")

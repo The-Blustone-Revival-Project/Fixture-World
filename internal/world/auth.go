@@ -63,7 +63,7 @@ func worldClient(dir string) (*http.Client, error) {
 func authority(client *http.Client) Validate {
 	return func(ctx context.Context, id uint32, otp string) (Identity, error) {
 		payload, _ := json.Marshal(map[string]any{"pvid": id, "otp": otp})
-		req, err := http.NewRequestWithContext(ctx, "POST", "https://accounts:8091/internal/accounts/v1/validate", bytes.NewReader(payload))
+		req, err := http.NewRequestWithContext(ctx, "POST", "https://accounts:8091/internal/fixture/v1/resolve-player-context", bytes.NewReader(payload))
 		if err != nil {
 			return Identity{}, unavailable
 		}

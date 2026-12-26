@@ -28,10 +28,10 @@ func TestIntegratedSession(t *testing.T) {
 			}
 		}
 		switch r.URL.Path {
-		case "/internal/accounts/v1/validate":
+		case "/internal/accounts/v1/resolve-player-context":
 			json.NewEncoder(w).Encode(Object{"valid": true, "pvid": 42, "display_name": "Player", "welcome_fuel_claimed": true, "world_context": Object{"world_id": 1, "pvid": 42, "friend_vip": Object{"43": 16, "44": 19}, "vip_exp": 27}})
 		case "/internal/accounts/v1/world-ready":
-			json.NewEncoder(w).Encode(Object{"world_id": 1, "validation_version": 2})
+			json.NewEncoder(w).Encode(Object{"world_id": 1, "validation_version": 3})
 		default:
 			w.WriteHeader(404)
 		}

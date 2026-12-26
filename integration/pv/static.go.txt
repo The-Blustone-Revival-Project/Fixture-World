@@ -69,10 +69,35 @@ func fixtureValidator(backend *http.Server, store *storage.SQLite, h httpapi.Han
 		"/message/GetReceivedList", "/message/GetSentList", "/message/Read", "/message/Archive", "/message/RemoveReceived", "/message/RemoveSent", "/message/Send"} {
 		platform.HandleFunc(path, fixtureRelations(service))
 	}
-	mux.Handle("/internal/accounts/v1/validate", withFixtureState(store, player.Validator{
-		Service:    service,
-		Identities: registry.Identities{"spiffe://blustone.local/game/fixture": {"validate"}},
-	}))
+	// This isolated lab has a fixed world and no operator directory. Its
+	// private certificate and route are separate from production validators.
+	ids := registry.Identities{"spiffe://blustone.local/game/fixture": {"validate"}}
+	mux.Handle("/internal/fixture/v1/resolve-player-context", withFixtureState(store, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !ids.Allows(r.TLS, "validate") {
+			w.WriteHeader(403)
+			return
+		}
+		var in struct {
+			PVID uint32
+			OTP  string
+		}
+		if r.Method != "POST" || json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&in) != nil || in.PVID == 0 || in.OTP == "" {
+			w.WriteHeader(400)
+			return
+		}
+		result, err := service.ResolvePlayerContext(r.Context(), in.PVID, in.OTP, 4, "", true)
+		if errors.Is(err, accounts.ErrCredentials) || errors.Is(err, accounts.ErrFrozen) {
+			w.WriteHeader(401)
+			return
+		}
+		if err != nil {
+			w.WriteHeader(503)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(result)
+	})))
 	return &http.Server{Addr: ":8091", Handler: mux,
 		TLSConfig:         backendTLS(backend.TLSConfig.Certificates[0], roots),
 		ReadHeaderTimeout: backend.ReadHeaderTimeout, ReadTimeout: backend.ReadTimeout,
@@ -106,7 +131,7 @@ func fixtureRelations(service *player.Service) http.HandlerFunc {
 			send(3, nil)
 			return
 		}
-		identity, err := service.Validate(r.Context(), uint32(id), otp)
+		identity, err := service.ResolvePlayerContext(r.Context(), uint32(id), otp, 4, "", true)
 		if errors.Is(err, accounts.ErrCredentials) || errors.Is(err, accounts.ErrFrozen) {
 			send(3, nil)
 			return

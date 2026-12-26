@@ -7,9 +7,7 @@ the [local tables](../setup.md#generate-reference-data) first.
 
 The pilot assumes a registry entry named Test with ID 1. For another world,
 change WORLD_ID and use the same ID for registration, private validation,
-mail and any queue workers. The lab's pinned PV revision is for isolated
-guest tests. Integrated mode requires a PV revision that provides world-ready,
-world-context, world-scoped validation and mail callbacks.
+mail and any queue workers. The companion revisions in the source record support the guest lab and integrated mode. Only the isolated guest lab applies the PV overlay.
 
 ## Connect the Test record
 
@@ -152,12 +150,12 @@ outage. No native acceptance is implied by the loopback tests.
 
 ## Stock equipment promotion
 
-Configure Transport's `worlds` entry with the exact public hostname, PV registry ID and mTLS backend. Use the updated PV platform login adapter and give it the matching URI in PV's `transport_identities`. The session service needs `binding:platform` for the login adapter and `binding:world:ID` for each authorized game adapter, replacing ID with the decimal world number. The gateway must set the trusted Host. The legacy backend-specific `session_binding` setting is incompatible with world aliases.
+Configure Transport's `worlds` entry with the exact public hostname, PV registry ID and mTLS backend. Use the updated PV platform login adapter and give it the matching URI in PV's `transport_identities`. The session service needs `binding:platform` for the login adapter and `binding:world:ID` for each authorized game adapter, replacing ID with the decimal world number. The gateway must set the trusted Host. Omit `groups.game` to use the full catalog. The world table selects the backend, even for a single world.
 
 The stock client omits `otp` on `/card_handler/RankUpEquipment`. After verifying the adapter certificate, the game forwards that operation and its opaque session alias to PV on this request only. This works immediately after a bound login, across replicas and after protected renewal. A cold exchange or pre-upgrade OTP without an association requires login for this operation. An explicit blank or invalid OTP fails. The game never stores an OTP or remembers the previous caller.
 
-Upgrade PV first. Integrated readiness requires `validation_version` of at least 2 in `world-ready`. Account binding still needs a real login check. A missing alias produces the `missing_session_binding` category. Never log headers, OTPs or bindings.
+Deploy matching revisions together. Integrated readiness requires `validation_version: 3` in `world-ready`. PV serves `POST /internal/accounts/v1/resolve-player-context` for both OTP and session proofs. Account binding still needs a real login check. A missing alias produces the `missing_session_binding` category. Never log headers, OTPs or bindings.
 
 ## Private instance identifiers
 
-Each save receives a random 128-bit `instance_namespace` once, on the first successful write. The private reference consists of this namespace and the local instance number. A restored save keeps its namespace. A newly created save receives a fresh one. Gameplay responses and native requests retain the existing integer IDs. These references do not authenticate players or authorize mutations.
+Opening the world database assigns each existing save without a namespace a random 128-bit `instance_namespace` in one atomic update, including saves of inactive players. New saves get theirs on the first successful write. Deck slots, inventory IDs and the next allocation counter remain unchanged. The private reference consists of this namespace and the local instance number. A restored save keeps its namespace. A newly created save receives a fresh one. Gameplay responses and native requests retain the existing integer IDs. These references do not authenticate players or authorize mutations.

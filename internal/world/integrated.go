@@ -119,7 +119,7 @@ type integratedContacts struct{}
 func (i *Integration) Validate(ctx context.Context, id uint32, otp string) (Identity, error) {
 	// The local guest lab has its own contract. This is PV's integrated path.
 	contacts := ctx.Value(privateContacts{}) == true || ctx.Value(integratedContacts{}) == true
-	in := Object{"pvid": id, "include_world_context": true, "omit_friends": !contacts}
+	in := Object{"pvid": id, "omit_friends": !contacts}
 	if otp != "" {
 		in["otp"] = otp
 	} else {
@@ -141,7 +141,7 @@ func (i *Integration) Validate(ctx context.Context, id uint32, otp string) (Iden
 			Friends map[uint32]uint32 `json:"friend_vip"`
 		} `json:"world_context"`
 	}
-	if e := i.post(ctx, "validate", in, &who); e == invalidLogin {
+	if e := i.post(ctx, "resolve-player-context", in, &who); e == invalidLogin {
 		return Identity{}, nil
 	} else if e != nil || !who.Valid || who.PVID != id {
 		return Identity{}, unavailable
@@ -206,7 +206,7 @@ func (i *Integration) Ready(w http.ResponseWriter, r *http.Request) {
 		World             int32 `json:"world_id"`
 		ValidationVersion int   `json:"validation_version"`
 	}
-	ok := i.admit && i.store.db.PingContext(ctx) == nil && i.post(ctx, "world-ready", Object{}, &data) == nil && data.World == i.world && data.ValidationVersion >= 2
+	ok := i.admit && i.store.db.PingContext(ctx) == nil && i.post(ctx, "world-ready", Object{}, &data) == nil && data.World == i.world && data.ValidationVersion == 3
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Type", "application/json")
 	if !ok {

@@ -69,7 +69,7 @@ func withFixtureState(store *storage.SQLite, validator http.Handler) http.Handle
 		}
 		w.Header().Del("Content-Length")
 		w.Header().Set("Cache-Control", "no-store")
-		var owner player.ValidationResult
+		var owner player.PlayerContext
 		if json.Unmarshal(rec.Body.Bytes(), &owner) != nil || !owner.Valid || owner.PVID == 0 {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -88,7 +88,7 @@ func withFixtureState(store *storage.SQLite, validator http.Handler) http.Handle
 				return
 			}
 			_ = json.NewEncoder(w).Encode(struct {
-				player.ValidationResult
+				player.PlayerContext
 				Offer *offerView `json:"offer"`
 			}{owner, view})
 			return
@@ -100,7 +100,7 @@ func withFixtureState(store *storage.SQLite, validator http.Handler) http.Handle
 				return
 			}
 			_ = json.NewEncoder(w).Encode(struct {
-				player.ValidationResult
+				player.PlayerContext
 				Claimed bool `json:"welcome_fuel_claimed"`
 			}{owner, claimed})
 			return
@@ -125,7 +125,7 @@ func withFixtureState(store *storage.SQLite, validator http.Handler) http.Handle
 			return
 		}
 		_ = json.NewEncoder(w).Encode(struct {
-			player.ValidationResult
+			player.PlayerContext
 			Friends []uint32 `json:"accepted_ids"`
 		}{owner, ids})
 	})
@@ -145,7 +145,7 @@ type profile = map[string]any
 
 const profileURL = "http://10.0.2.2:18180/profiles/default-v1.png"
 
-func fixtureFriends(store *storage.SQLite, r *http.Request, who player.ValidationResult) (int, any) {
+func fixtureFriends(store *storage.SQLite, r *http.Request, who player.PlayerContext) (int, any) {
 	ctx := r.Context()
 	op := strings.TrimPrefix(r.URL.Path, "/relation/")
 	var view httpapi.FixtureView

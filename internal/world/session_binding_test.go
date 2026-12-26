@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -14,11 +15,12 @@ import (
 )
 
 func TestPrivateInstanceNamespace(t *testing.T) {
-	db, err := Open(filepath.Join(t.TempDir(), "test.db"), time.Now)
+	path := filepath.Join(t.TempDir(), "test.db")
+	db, err := Open(path, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { db.Close() }()
 	get := func(id uint32) string {
 		if _, e := db.apply(t.Context(), id, func(p *Player, _ int64) Reply { return ok(nil) }); e != nil {
 			t.Fatal(e)
@@ -33,11 +35,45 @@ func TestPrivateInstanceNamespace(t *testing.T) {
 	if ns != get(123) || ns == get(124) {
 		t.Fatal("instance identities not stable and distinct")
 	}
-	if _, e := db.db.Exec("UPDATE players SET state=json_remove(state,'$.instance_namespace') WHERE pvid=123"); e != nil {
-		t.Fatal(e)
+	// Simulate an older save with an extension the current Player type
+	// doesn't recognize. No gameplay request runs during the backfill.
+	if _, err := db.db.Exec(`UPDATE players SET state=json_set(json_remove(CAST(state AS TEXT),'$.instance_namespace'),'$.extension',42) WHERE pvid=123`); err != nil {
+		t.Fatal(err)
 	}
-	if get(123) == ns {
-		t.Fatal("legacy save was not assigned a namespace")
+	state := func() Object {
+		t.Helper()
+		var raw []byte
+		var data Object
+		if err := db.db.QueryRow("SELECT state FROM players WHERE pvid=123").Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(raw, &data); err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	before := state()
+	other := get(124)
+	var assigned string
+	for range 2 {
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		reopened, err := Open(path, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		db = reopened
+		after := state()
+		got, _ := after["instance_namespace"].(string)
+		delete(after, "instance_namespace")
+		if len(got) != 32 || got == ns || got == other || (assigned != "" && got != assigned) || !reflect.DeepEqual(before, after) {
+			t.Fatal("migration changed existing data or assigned an unstable namespace")
+		}
+		assigned = got
+		if p, err := saved(t.Context(), db.db, 124); err != nil || p.InstanceNamespace != other {
+			t.Fatal("existing namespace changed", err)
+		}
 	}
 }
 
@@ -63,7 +99,7 @@ func TestIntegratedProofAndCallCount(t *testing.T) {
 	pv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n := count.Add(1)
 		var v Object
-		if r.URL.Path != "/internal/accounts/v1/validate" || json.NewDecoder(r.Body).Decode(&v) != nil || v["include_world_context"] != true {
+		if r.URL.Path != "/internal/accounts/v1/resolve-player-context" || json.NewDecoder(r.Body).Decode(&v) != nil || v["include_world_context"] != nil {
 			t.Error("wrong validation request")
 		}
 		if n == 1 {

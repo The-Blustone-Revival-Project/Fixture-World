@@ -10,11 +10,11 @@
     },
     "pv": {
       "path": "../platformv",
-      "commit": "97166911a06661c489db80f1b25e8f10673c1bfd"
+      "commit": "e293a417f49aa63ea357a858e037cc17ec74af98"
     },
     "transport": {
       "path": "../blustone-transport",
-      "commit": "6de5f56723f50a0fa73ac6c666b9c42cd975fda4"
+      "commit": "69ef9611c0b4c32c070b9769f69b084d033b71c2"
     }
   },
   "guide_contracts_sha256": "726f6db4930ca5ae8970968b36ce82547691795fd6734d30e9bba55d17f93fd6"
