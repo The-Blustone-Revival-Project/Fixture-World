@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSearchMap(t *testing.T) {
@@ -83,8 +84,8 @@ func TestSearchMapExistingSaves(t *testing.T) {
 	s := server(t, db)
 	const old = "local_search_card_004"
 	const sienna = "local_search_card_020"
-	begin := func(player int, id string, code int) Object {
-		return call(t, s, "/explore/Begin", player, code, "ref_id", id, "type", "1", "inst_id", "0", "owner", "0", "friend_pvid", "0", "friend_leader_id", "0", "vfid", lantern, "wave_info", "1").(Object)
+	begin := func(player int, id, helper string, code int) Object {
+		return call(t, s, "/explore/Begin", player, code, "ref_id", id, "type", "1", "inst_id", "0", "owner", "0", "friend_pvid", "0", "friend_leader_id", "0", "vfid", helper, "wave_info", "1").(Object)
 	}
 	end := func(player, code int) {
 		call(t, s, "/explore/End", player, code, "log_id", "1", "cleared_wave", "4", "play_info", `{"clear":1,"item_use":[]}`)
@@ -97,7 +98,7 @@ func TestSearchMapExistingSaves(t *testing.T) {
 		for i := 1; i <= 10; i++ {
 			winStage(t, s, player, i)
 		}
-		begin(player, ref, 1)
+		begin(player, ref, lantern, 1)
 	}
 	end(21, 1)
 	s.Store.Close()
@@ -111,6 +112,14 @@ func TestSearchMapExistingSaves(t *testing.T) {
 		}
 		return 0
 	}
+	// A removed node cannot restart. The normal End request for a
+	// battle still on screen can settle before the player re-enters.
+	begin(23, old, lantern, 2001)
+	end(23, 1)
+	if qty(23, s.searches[old].TraceID) != 2 {
+		t.Fatal("only earned wave traces should be present")
+	}
+
 	for range 2 {
 		call(t, s, "/lobby/Enter", 21, 1)
 		state := call(t, s, "/explore/GetInst", 21, 1).(Object)
@@ -119,39 +128,39 @@ func TestSearchMapExistingSaves(t *testing.T) {
 				t.Fatalf("hidden target in %s", k)
 			}
 		}
-		if qty(21, s.searches[old].TraceID) != 3 {
-			t.Fatal("expected two wave traces and one host trace")
+		if qty(21, s.searches[old].TraceID) != 2 {
+			t.Fatal("loading the map must not collect an unclaimed host bonus")
 		}
 		call(t, s, "/lobby/Enter", 22, 1)
-		if got := qty(22, "AIRSHIP_TICKET"); got != 2 {
-			t.Fatalf("interrupted run must return exactly two capsules once, got %d", got)
+		if qty(22, "AIRSHIP_TICKET") != 0 {
+			t.Fatal("lobby entry refunded spent capsules")
+		}
+		if len(call(t, s, "/abyss/GetHelperList", 22, 1).(Object)["virtual"].([]any)) != 1 {
+			t.Fatal("lobby entry restored the helper")
 		}
 	}
 	end(22, 2001)
-	begin(22, old, 2001)
+	begin(22, old, lantern, 2001)
 	call(t, s, "/explore/Entrust", 21, 2001, "ref_id", old, "type", "1", "inst_id", "0", "owner", "0")
 	call(t, s, "/explore/Retry", 21, 2001, "ref_id", old, "price_type", "1", "price", "10")
-	begin(22, sienna, 1)
 
-	// A client still playing through the update can finish and claim
-	// with its original IDs. A fresh sign-in must leave Sienna resumable.
-	if len(begin(23, old, 1)["consume_result"].([]any)) != 0 {
-		t.Fatal("charged for resuming")
-	}
-	end(23, 1)
-	prize, err := s.Store.apply(context.Background(), 23, func(p *Player, _ int64) Reply {
-		return ok(p.Search.Prize.Instance)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	call(t, s, "/explore/Reward", 23, 1, "ref_id", old, "inst_id", strconv.Itoa(prize.Data.(int)))
-	if qty(23, s.searches[old].TraceID) != 3 {
-		t.Fatal("duplicate or missing trace after manual claim")
-	}
+	// A visible search survives re-entry and completes without a second charge.
 	call(t, s, "/lobby/Enter", 24, 1)
-	if len(begin(24, sienna, 1)["consume_result"].([]any)) != 0 || qty(24, "AIRSHIP_TICKET") != 0 {
+	if len(begin(24, sienna, lantern, 1)["consume_result"].([]any)) != 0 || qty(24, "AIRSHIP_TICKET") != 0 {
 		t.Fatal("active Sienna run changed")
 	}
 	end(24, 1)
+
+	// The retired battle must no longer block missions. Stage 11 gives
+	// enough capsules to prove the target restriction still lasts today.
+	winStage(t, s, 22, 11)
+	if qty(22, "AIRSHIP_TICKET") != s.searches[sienna].Cost {
+		t.Fatal("expected enough capsules for Sienna")
+	}
+	begin(22, sienna, "", 2001)
+	tomorrow := s.Store.now().Add(24 * time.Hour)
+	s.Store.now = func() time.Time { return tomorrow }
+	if begin(22, sienna, lantern, 1)["log_id"] != 2.0 {
+		t.Fatal("daily reset must release the target and preserve the log counter")
+	}
 }

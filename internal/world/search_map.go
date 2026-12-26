@@ -4,8 +4,6 @@ package world
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
-	"strconv"
 )
 
 // Village to summit in the recorded Searching Hunter map. These are base
@@ -60,34 +58,4 @@ func (s *Server) loadSearchMap() error {
 	var err error
 	s.village.Explore, err = json.Marshal(catalog)
 	return err
-}
-
-// An older save can have a paid run on a node the client can no longer
-// select. Allow a running client to finish normally. At the next login,
-// return the capsules for an unfinished run and release its helper.
-func (s *Server) reconcileSearch(p *Player, now int64, login bool) {
-	x := &p.Search
-	if run := x.Active; login && run != nil && !s.searchTargets[run.Play.Ref] && !run.Guided {
-		p.grantStack("AIRSHIP_TICKET", run.Terms.Cost)
-		if run.Helper == lantern {
-			x.HelperUsed = false
-		} else if id, err := strconv.ParseUint(run.Helper, 10, 32); err == nil {
-			x.FriendsUsed = slices.DeleteFunc(x.FriendsUsed, func(used uint32) bool { return used == uint32(id) })
-		}
-		x.Active = nil
-	}
-	if x.Active == nil && !s.searchTargets[x.Target] {
-		x.Target = ""
-	}
-	if !s.searchTargets[x.Retry] {
-		x.Retry = ""
-	}
-	// A host bonus can only be claimed once per day. Keep the receipt
-	// after delivering the trace so a second clear cannot create another.
-	if prize := x.Prize; prize != nil && !prize.Claimed && !s.searchTargets[prize.Ref] && x.Day == now/daySeconds {
-		if offer, ok := s.searches[prize.Ref]; ok {
-			p.grantStack(offer.TraceID, 1)
-			prize.Claimed = true
-		}
-	}
 }

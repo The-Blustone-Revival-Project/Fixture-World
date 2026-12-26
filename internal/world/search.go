@@ -252,8 +252,7 @@ func (s *Server) search(p *Player, path string, f url.Values, now int64, who Ide
 		return ok(s.searchInstance(x, Object{"iap_qty": 0, "free_iap_qty": p.Free}, who))
 	case "/explore/Begin", "/explore/Entrust":
 		r, exists := s.searches[id]
-		resuming := path == "/explore/Begin" && x.Active != nil && x.Active.Play.Ref == id
-		if !exists || (!s.searchTargets[id] && !resuming) || len(p.Stars) < r.MinOrdinal || f.Get("owner") != "0" || f.Get("type") != "1" || f.Get("inst_id") != "0" {
+		if !exists || !s.searchTargets[id] || len(p.Stars) < r.MinOrdinal || f.Get("owner") != "0" || f.Get("type") != "1" || f.Get("inst_id") != "0" {
 			return reject("unavailable Search")
 		}
 		if path == "/explore/Entrust" {

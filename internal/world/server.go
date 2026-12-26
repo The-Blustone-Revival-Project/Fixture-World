@@ -392,10 +392,6 @@ func (s *Server) handle(r *http.Request) Reply {
 		p.Supply.PlatformVIP = who.VIP
 		p.ProfileCountry = who.Country
 		p.Supply.Clock = who.Clock
-		switch path {
-		case "/lobby/Enter", "/lobby/GetItemInven", "/explore/GetRef", "/explore/GetInst":
-			s.reconcileSearch(p, now, path == "/lobby/Enter")
-		}
 		if who.Clock != nil && !who.Clock.valid(now) && (path == "/reference/GetExtra" || path == "/lobby/V2_GetSupplyInst" || strings.HasPrefix(path, "/supply/")) {
 			// A context fetched just before a day boundary may already be stale.
 			// Never fall back to a different clock for an authenticated claim.
@@ -521,6 +517,11 @@ func (s *Server) handle(r *http.Request) Reply {
 		case "/roulette/GetReference", "/roulette/GetInstance", "/roulette/DrawRoulette":
 			return p.roulette(path, f, now)
 		case "/lobby/Enter":
+			// An unreachable battle blocks missions and prevents Search.roll
+			// from ever advancing. Keep all spending and daily limits intact.
+			if run := p.Search.Active; run != nil && !s.searchTargets[run.Play.Ref] {
+				p.Search.Active = nil
+			}
 			out := p.lobby(who)
 			out["gacha_specific"] = s.recruitPool(3)
 			out["gacha_specific_only_4"] = s.recruitPool(4)

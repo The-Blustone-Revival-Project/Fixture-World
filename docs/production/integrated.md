@@ -214,9 +214,10 @@ Lapis keeps tutorial reference `017`. Joy precedes Locke at the turn.
 The complete catalog still supplies recruitment and trace exchanges.
 Existing exported tables work without regeneration.
 
-After an update, restart the client to reload the map. An in-progress run
-on a removed node can finish before the next lobby entry. If it remains
-unfinished at lobby entry, the player recovers the spent capsules and
-the helper becomes available again. The server credits any unclaimed,
-unexpired host trace for a removed node once. Past clears stay in the save
-and only current targets appear on the map.
+After an update, restart the client to reload the map. A battle already
+underway can finish before the next lobby entry. If its hunter has left
+the map, entering the lobby abandons the unfinished battle so the player
+can start missions again. Spent capsules stay spent. Helper use and target
+limits follow the normal daily reset. The server never collects host
+bonuses automatically. Past clears stay in the save and only current
+targets appear on the map.
