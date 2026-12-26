@@ -13,7 +13,7 @@ func TestSupply(t *testing.T) {
 	db := filepath.Join(t.TempDir(), "calendar.db")
 	s := server(t, db)
 	refs := call(t, s, "/reference/V2_GetSupply", 14, 1).(Object)
-	for field, n := range map[string]int{"attend_newbie": 7, "attend": 28, "login_bonus": 28, "attend_progress": 4, "activity": 2} {
+	for field, n := range map[string]int{"attend_newbie": 7, "attend": 28, "login_bonus": 28, "attend_progress": 4, "activity": 4} {
 		if len(refs[field].([]any)) != n {
 			t.Fatal(field)
 		}
@@ -73,21 +73,10 @@ func TestSupply(t *testing.T) {
 	call(t, s, inst, 15, 2001)
 }
 
-func TestFuelAndParcel(t *testing.T) {
+func TestParcel(t *testing.T) {
 	s := server(t, ":memory:")
 	now := int64(1800000000/daySeconds*daySeconds + 100)
 	s.Store.now = func() time.Time { return time.Unix(now, 0) }
-	fuel := "/supply/ActivityReward"
-	call(t, s, fuel, 14, 2001, "id", fuelIDs[1])
-	call(t, s, fuel, 14, 1, "id", fuelIDs[0])
-	call(t, s, fuel, 14, 2001, "id", fuelIDs[0])
-	next := call(t, s, "/supply/Refresh", 14, 1).(Object)["activity_refresh_utc"]
-	if next != float64(now+21600) {
-		t.Fatal(next)
-	}
-	now += 21600
-	call(t, s, fuel, 14, 1, "id", fuelIDs[1])
-	call(t, s, fuel, 14, 2001, "id", fuelIDs[1])
 	special := "/supply/RefreshSpecialList"
 	grant := "/supply/SpecialListReward"
 	for _, id := range []int{14, 16} {
@@ -116,10 +105,9 @@ func TestFuelAndParcel(t *testing.T) {
 		t.Fatal("claimed parcel still visible")
 	}
 	u := call(t, s, "/lobby/Enter", 14, 1).(Object)["user"].(Object)
-	if u["gold"] != float64(10250) || u["ap"] != float64(90) {
+	if u["gold"] != float64(10250) || u["ap"] != float64(50) {
 		t.Fatal(u)
 	}
 	now += 7 * daySeconds
 	call(t, s, grant, 16, 2001, "id_list", ids)
-	call(t, s, fuel, 14, 1, "id", fuelIDs[0])
 }

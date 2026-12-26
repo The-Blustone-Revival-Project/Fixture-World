@@ -10,8 +10,6 @@ import (
 
 const daySeconds = 86400
 
-var fuelIDs = [...]string{"local_fuel_0", "local_fuel_1"}
-
 // Counters advance on an actual supply visit. Missing a day never invents a claim.
 type Calendar struct {
 	PlatformVIP                                     *uint32 `json:"-"`
@@ -25,7 +23,7 @@ type Calendar struct {
 	Visits                                          int
 	CompletedLoginDays                              int
 	Newbie, Attend, Progress, Login                 int
-	Fuel                                            [2]int64
+	Fuel                                            [len(fuelWindows)]int64
 	WelcomeClaimed, AttendanceClaimed, LoginClaimed bool
 	ParcelID                                        int
 	Expires                                         int64
@@ -89,7 +87,7 @@ func (c *Calendar) visit(now int64) {
 		}
 		c.Visits++
 		c.Day = day
-		c.Fuel = [2]int64{}
+		c.Fuel = [len(fuelWindows)]int64{}
 		c.WelcomeClaimed, c.AttendanceClaimed, c.LoginClaimed = false, false, false
 	}
 }
@@ -102,7 +100,6 @@ type gift struct {
 var welcome = [...]gift{{gold: 500}, {ap: 20}, {gold: 750}, {free: 10}, {ap: 30}, {gold: 1000}, {hunter: "001"}}
 var regular = gift{gold: 100}
 var weekly = gift{free: 10}
-var fuelGift = gift{ap: 20}
 
 var summitPool = [...]gift{{gold: 750}, {ap: 30}, {free: 5}}
 
@@ -145,7 +142,7 @@ func (g gift) reference(day int) Object {
 }
 
 func supplyReference() Object {
-	var newbie, attend, progress, login, activity []Object
+	var newbie, attend, progress, login []Object
 	for i, g := range welcome {
 		newbie = append(newbie, g.reference(i+1))
 	}
@@ -158,12 +155,7 @@ func supplyReference() Object {
 			progress = append(progress, weekly.reference(i))
 		}
 	}
-	for _, id := range fuelIDs {
-		r := fuelGift.reference(0)
-		r["id"], r["start_time"], r["end_time"] = id, "00:00", "23:59"
-		activity = append(activity, r)
-	}
-	return Object{"attend_newbie": newbie, "attend": attend, "attend_progress": progress, "login_bonus": login, "activity": activity}
+	return Object{"attend_newbie": newbie, "attend": attend, "attend_progress": progress, "login_bonus": login, "activity": fuelReference()}
 }
 
 func history(n, step int) []Object {
@@ -206,25 +198,6 @@ func (c Calendar) welcomeParcel(now int64) []Object {
 		return []Object{}
 	}
 	return []Object{{"id": c.ParcelID, "expire_date": c.Expires, "npc_id": "N001", "title": "Supply Depot welcome", "gold": 250, "ap": 0, "bp": 0, "honor": 0, "free_iap": 0, "iap": 0, "user_exp": 0, "vip_exp": 0, "is_skin_duplicate": 0, "str_id": "", "str_param": "", "item_list": "[]", "card_list": "[]", "gem_list": "[]", "skin_list": "[]"}}
-}
-func (c Calendar) activities(now int64) Object {
-	rows := []Object{}
-	next := (c.Day + 1) * daySeconds
-	for i, id := range fuelIDs {
-		status := 1
-		if c.Fuel[i] != 0 {
-			status = 2
-		} else if i == 1 {
-			if c.Fuel[0] == 0 {
-				status = 0
-			} else if ready := c.Fuel[0] + 6*3600; now < ready {
-				status = 0
-				next = min(next, ready)
-			}
-		}
-		rows = append(rows, Object{"id": id, "status": status})
-	}
-	return Object{"activity": rows, "activity_refresh_utc": next, "special": c.specials(now)}
 }
 func (p *Player) manda(previous int) Object {
 	return Object{"prev": 0, "cur": 0, "paid": pair(0, 0), "free": pair(previous, p.Free), "iap_qty": 0, "free_iap_qty": p.Free}
@@ -270,17 +243,7 @@ func (s *Server) supply(p *Player, path string, f url.Values, now int64) Reply {
 		out["target_inst_id"], out["gem"], out["skin"] = ids, []Object{}, []Object{}
 		return ok(out)
 	case "/supply/ActivityReward":
-		for i, row := range c.activities(now)["activity"].([]Object) {
-			if f.Get("id") == row["id"] && row["status"] == 1 {
-				c.Fuel[i] = now
-				row["status"] = 2
-				out := p.collect(fuelGift, now)
-				out["target_inst"] = row
-				out["special"] = c.specials(now)
-				return ok(out)
-			}
-		}
-		return reject("fuel unavailable")
+		return s.fuel.claim(p, f.Get("id"), now)
 	}
 	key := "offer_target_cnt"
 	if path == "/supply/LoginBonusReward" {

@@ -22,6 +22,7 @@ import (
 // Server shares immutable reference tables across requests. Player state
 // lives exclusively in Store. Load must finish before serving the first call.
 type Server struct {
+	fuel                               fuelBenefits
 	blitz                              blitzRules
 	gear                               equipmentPrices
 	training                           trainingCatalog
@@ -198,6 +199,9 @@ func (s *Server) Load(catalog, root string) error {
 		return errors.New("missing expedition data")
 	}
 	if err := s.linkStories(root); err != nil {
+		return err
+	}
+	if s.fuel, err = loadFuelBenefits(s.refs); err != nil {
 		return err
 	}
 	if err := s.training.load(s.refs, s.itemPrices); err != nil {

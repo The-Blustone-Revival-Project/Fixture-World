@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Read only static reference definitions from the pinned community checkout.
 // Node 24 resolves its TypeScript locally. Never import state, handlers or server.
+import { activityBenefits } from './activity-benefits.mjs';
 import { registerHooks } from 'node:module';
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { sep } from 'node:path';
@@ -144,14 +145,10 @@ const data = {
   GetDailyFreeGemGacha:jewelPools(1,0),
   GetPaidGemGacha:jewelPools(3,1),
   GetGuildPrices:terms('GUILD_ACTION_PRICES'),
-  GetGuildLevelBenefits:[0,1000,5000,10000].map((contribution,level)=>({
-    // Mode 1 prices use per-thousand multipliers. AP is an additive benefit.
-    level,contribution,ap:level,equipment_level_up:1000,gem_level_up:1000,traning:1000,intrust:1000
-  })),
+  ...activityBenefits(b.starterLevels),
   GetGuildContributionPoints:terms('GUILD_CONTRIBUTION_POINTS'),
-  GetGuildLevelBenefitsStr:{ap:'Fuel capacity',equipment_level_up:'Equipment training',gem_level_up:'Jewel polishing',traning:'Training',intrust:'Dispatch'},
   GetGuildContributionReward:[{contribution:100,reward:{gold:100,ap:0,item_list:[]}}],
-  GetCard:b.starterReference.map(c=>({...c,skill:c.skill.map(trainingSkill)})), GetLevel:b.starterLevels,
+  GetCard:b.starterReference.map(c=>({...c,skill:c.skill.map(trainingSkill)})),
   GetStage:[...b.starterStages.stage,(await table('arena')).arenaStageReference()],
   GetCardBook:b.starterBookReference.filter(r=>r.target_cnt===0).flatMap(row=>{
     // FindCardBook uses lower_bound. A count above the last entry leaves

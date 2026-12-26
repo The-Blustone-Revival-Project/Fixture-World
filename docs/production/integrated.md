@@ -159,3 +159,36 @@ Deploy matching revisions together. Integrated readiness requires `validation_ve
 ## Private instance identifiers
 
 Opening the world database assigns each existing save without a namespace a random 128-bit `instance_namespace` in one atomic update, including saves of inactive players. New saves get theirs on the first successful write. Deck slots, inventory IDs and the next allocation counter remain unchanged. The private reference consists of this namespace and the local instance number. A restored save keeps its namespace. A newly created save receives a fresh one. Gameplay responses and native requests retain the existing integer IDs. These references do not authenticate players or authorize mutations.
+
+## Activity Supply
+
+Players can collect 45 fuel once in each UTC window, from 08:00 to 12:00,
+12:00 to 16:00, 16:00 to 20:00 and 20:00 to midnight. The end time belongs
+to the next window. Missed deliveries expire. Each day starts with no
+delivery until 08:00. The 28-day sign-in calendar runs independently.
+
+The client shows the base fuel and the earned bonuses separately. The
+server credits their sum. For example, a Guru 3 with a +4 guild benefit
+receives 45 + 15 + 4 = 64 fuel. Four claims yield 256 fuel.
+
+| Veteran tier | First XP threshold | Extra fuel per delivery |
+| --- | ---: | ---: |
+| Unranked | 0 | 0 |
+| Beginner | 1,000 | 0 |
+| Professional | 4,000 | 5 |
+| Expert | 7,000 | 10 |
+| Guru | 10,000 | 15 |
+| Legendary | 13,000 | 20 |
+
+Each named tier has three sub-ranks spaced 1,000 XP apart. The same
+bonus applies throughout that tier. In integrated mode PV supplies
+`vip_exp`. A delivery never awards veteran XP. Only joined guild members
+qualify for the guild bonus. Total guild contributions of 1,000, 5,000,
+10,000 and 15,000 unlock +1, +2, +3 and +4 fuel respectively.
+
+These thresholds and the tier progression are fixture settings. Edit
+[the reference generator](../../tools/activity-benefits.mjs) to tune them.
+Regenerate the private tables with `py tools/reference.py` before upgrading
+from the two-delivery version. Deploy the new tables with the server and
+restart the client to refresh its references. Existing saves retain their
+first two delivery receipts until midnight.

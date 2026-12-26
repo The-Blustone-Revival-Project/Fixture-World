@@ -69,15 +69,25 @@ func (g Membership) info() Object {
 	return out
 }
 
-func (g Membership) bonus() int {
+const captainContribution = 100
+
+// Use the same total for the guild screen and for supply eligibility.
+// The two seeded guilds have a captain. A player-founded guild starts at zero.
+func (g Membership) totalContribution() int {
+	if g.Charter == nil {
+		return g.Contribution + captainContribution
+	}
+	return g.Contribution
+}
+
+// Existing saves include this capacity increase. It is independent of the
+// fuel delivered by Activity Supply.
+func (g Membership) capacityBonus() int {
 	if g.Joined == 0 {
 		return 0
 	}
 	level := 0
-	points := g.Contribution
-	if g.Charter == nil {
-		points += 100
-	}
+	points := g.totalContribution()
 	for _, threshold := range []int{1000, 5000, 10000} {
 		if points >= threshold {
 			level++
@@ -102,14 +112,14 @@ func (p *Player) guildView(g guildRow, rank int) Object {
 	if g.ID == 13 {
 		return p.charterView(rank)
 	}
-	members := []Object{{"pvid": p.guildLeader(g), "role": 1, "newbie": 0, "fc_point": 0, "contribution": 100}}
+	members := []Object{{"pvid": p.guildLeader(g), "role": 1, "newbie": 0, "fc_point": 0, "contribution": captainContribution}}
 	for _, peer := range p.blitzMembers(g.ID) {
 		members = append(members, Object{"pvid": peer.id, "role": 3, "newbie": 0, "fc_point": 0, "contribution": 0})
 	}
-	total := 100
+	total := captainContribution
 	if p.Guild.ID == g.ID && p.Guild.Joined > 0 {
 		members = append(members, Object{"pvid": p.PVID, "role": 3, "newbie": 0, "contribution": p.Guild.Contribution, "fc_point": 0})
-		total += p.Guild.Contribution
+		total = p.Guild.totalContribution()
 	}
 	return Object{"id": g.ID, "name": g.Name, "type": g.Kind, "fc_point_limit": 0, "contribution": total, "region": "CA", "emblem_id": g.Emblem, "desc": g.Description,
 		"rank": rank, "gvg_win_cnt": 0, "gvg_inf_win_cnt": 0, "member_cnt": len(members), "members": members, "banished": []int{}, "rejected": []int{}, "exited": []int{}, "invited_guests": []Object{}}
@@ -132,7 +142,7 @@ func guildIDs(raw string) ([]uint32, bool) {
 
 func (p *Player) guild(path string, f url.Values, now int64) Reply {
 	m := &p.Guild
-	oldBonus := m.bonus()
+	oldBonus := m.capacityBonus()
 	available := guilds
 	if m.Charter != nil {
 		available = append(slices.Clone(guilds), m.Charter.Row)
@@ -311,7 +321,7 @@ func (p *Player) guild(path string, f url.Values, now int64) Reply {
 		return Reply{}
 	}
 	out["my_guild"] = m.info()
-	if delta := m.bonus() - oldBonus; delta != 0 {
+	if delta := m.capacityBonus() - oldBonus; delta != 0 {
 		p.MaxAP += delta
 		user, _ := out["user"].(Object)
 		if user == nil {

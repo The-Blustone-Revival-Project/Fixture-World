@@ -16,7 +16,7 @@ func TestFreshInstances(t *testing.T) {
 		"/lobby/GetItemInven":     {"item": []any{}},
 		"/lobby/GetGuildInfo":     {"my_guild": Object{"guild_id": float64(0), "status": float64(0), "role": float64(0), "contribution": float64(0), "newbie": float64(0)}},
 		"/lobby/GetAbyss":         {"list": []any{}},
-		"/lobby/V2_GetSupplyInst": {"activity_refresh_utc": float64((1800000000/86400 + 1) * 86400)},
+		"/lobby/V2_GetSupplyInst": {"activity_refresh_utc": float64(1800000000 + 4*3600)},
 		"/scenario/GetList":       {"reward": []any{}, "scenario": []any{}},
 		"/episode/GetLog":         {"read_log": []any{}, "reward_log": []any{}},
 	} {
