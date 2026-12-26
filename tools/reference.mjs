@@ -243,11 +243,10 @@ for(const item of data.GetItem.item) {
 for(const stage of data.GetStage) for(const id of stage.item)
   if(!itemIds.has(id)) throw Error('Missing stage item '+id);
 mkdirSync(dir,{recursive:true});
-const mirage=terms("MIRAGE_POLICY");
-if(mirage.stairs.length!==3 || mirage.stairs.some(stair=>stair.enemies.length!==1 ||
-   !data.GetCard.some(card=>card.id===stair.enemies[0].ref_id &&
-     card.stat.some(s=>s.rank===stair.enemies[0].rank && !s.awk_step))) || !itemIds.has("EM02"))
-  throw Error('Invalid Mirage encounter');
+// The client supplies the stage labels. The world generates each board
+// and its ordered opponents from the floor and week of admission.
+if (!itemIds.has('EM02')) throw Error('Missing Mirage Fragments');
+const mirage={bg_res:'MIRAGE_BG_G',res_prefix:'MRG',res_postfix_list:['002']};
 writeFileSync(new URL('mirage.json',dir),JSON.stringify(mirage));
 const episodes = await table('episode-progress');
 const chapters = [...episodes.episodeChapters.values()].map(chapter => ({

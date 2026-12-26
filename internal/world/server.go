@@ -396,7 +396,7 @@ func (s *Server) handle(r *http.Request) Reply {
 		p.Supply.PlatformVIP = who.VIP
 		p.ProfileCountry = who.Country
 		p.Supply.Clock = who.Clock
-		if who.Clock != nil && !who.Clock.valid(now) && (path == "/reference/GetExtra" || path == "/lobby/V2_GetSupplyInst" || strings.HasPrefix(path, "/supply/")) {
+		if who.Clock != nil && !who.Clock.valid(now) && (path == "/reference/GetExtra" || path == "/lobby/V2_GetSupplyInst" || strings.HasPrefix(path, "/supply/") || path == "/mirage/GetInfo") {
 			// A context fetched just before a day boundary may already be stale.
 			// Never fall back to a different clock for an authenticated claim.
 			return Reply{6, nil}
@@ -429,7 +429,7 @@ func (s *Server) handle(r *http.Request) Reply {
 			return p.friendProgress(path, who, f)
 		}
 		if strings.HasPrefix(path, "/mirage/") && len(p.Stars) >= 25 {
-			return s.ruins.handle(p, path, f, now)
+			return s.ruins.handle(p, path, f, now, s.strength)
 		}
 		if strings.HasPrefix(path, "/arena/") {
 			return p.arena(who.Name, path, f, now)

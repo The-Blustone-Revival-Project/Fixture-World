@@ -252,3 +252,42 @@ allows three attempts per open day and one refill for 500 Rupees. Chests
 still require 3, 6 and 9 stars. The Sunday schedule is inferred from the
 first weekday label. Enemy waves, quantities, costs and guaranteed drops
 are provisional.
+
+## Mirage Ruins
+
+After 25 expedition clears, enter Mirage through Search. The client
+reveals stages in groups of three. Floors 1-20 have three battles,
+21-40 have six and 41-250 have nine. Build 28010 numbers the rows
+and labels the final one LAST STAGE. Chest grades 1-3 select bronze,
+silver and gold artwork. Grade zero leaves the center of the row empty.
+Each third stage pays Mirage Fragments alongside the usual Rupees.
+Only a successful claim advances the board.
+
+Each attempt enrolls the strongest available copy of each hunter with
+full HP. The main team supplies the initial formation. Fainted hunters
+need first aid or a new attempt. A restart or weekly rotation preserves
+the current encounter and its five ordered health values. A battle
+issued by the older single-opponent fixture keeps that opponent through
+settlement. The next stage uses the new lineups.
+
+The retry button becomes available at the next player midnight supplied
+by PV, with UTC as the standalone fallback. The client counts 24 hours
+from `begin_ltime`, so World projects the deadline into the client clock
+and stores the actual start separately. An unfinished run survives the
+deadline. Claim any outstanding victory before retrying.
+
+`/mirage/GetNextFloor` previews a destination. Accept it with
+`/mirage/GetInfo` using `reset=1, stay=0`, or restart the current floor
+with `reset=1, stay=1`. Clearing the floor allows an unrestricted jump
+toward the team's strength, at least one floor deeper until floor 250.
+An unfinished floor offers a retreat bounded at floor 1. Moving grants
+no rewards for skipped floors. The highest cleared floor remains on
+record even after retreat.
+
+The provisional target is the mean combat power of the strongest five
+distinct eligible hunters (or all if fewer), divided by 75 and rounded
+down. Teams rotate on Monday UTC. Current Tips shows this week's and
+next week's boosted hunters on a separate four-week cycle. The roster
+order, 15% bonus, score conversion, opponent strength and rewards are
+fixture choices in `internal/world/mirage_catalog.go`. Regenerate the
+local reference data after updating.

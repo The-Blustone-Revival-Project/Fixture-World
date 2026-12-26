@@ -43,7 +43,7 @@ func TestMirageFloor(t *testing.T) {
 	end := func(hp, other, enemy, code int) Object {
 		t.Helper()
 		actors := fmt.Sprintf(`[{"inst_id":2,"hp_percent":%d},{"inst_id":1,"hp_percent":%d}]`, other, hp)
-		return call(t, s, "/mirage/End", uid, code, "floor", "1", "stair", fmt.Sprint(stair), "remain_deck_hp", actors, "remain_enemy_hp", fmt.Sprintf("[%d]", enemy)).(Object)
+		return call(t, s, "/mirage/End", uid, code, "floor", "1", "stair", fmt.Sprint(stair), "remain_deck_hp", actors, "remain_enemy_hp", fmt.Sprintf("[%d,0,0,0,0]", enemy)).(Object)
 	}
 	claim := func(code int) Object {
 		t.Helper()
@@ -97,13 +97,14 @@ func TestMirageFloor(t *testing.T) {
 	if len(get()["entry"].([]any)) != 0 {
 		t.Fatal("enrollments not released")
 	}
-	if call(t, s, "/mirage/GetNextFloor", uid, 1).(Object)["next_floor"] != float64(2) {
+	offered := call(t, s, "/mirage/GetNextFloor", uid, 1).(Object)["next_floor"].(float64)
+	if offered <= 1 || offered > 250 {
 		t.Fatal("next floor")
 	}
 	call(t, s, info, uid, 2001, "reset", "1")
 	s.Store.now = func() time.Time { return time.Unix(1800000000+daySeconds, 0) }
 	next := call(t, s, info, uid, 1, "reset", "1", "stay", "0").(Object)
-	if next["inst_base"].(Object)["floor"] != float64(2) {
+	if next["inst_base"].(Object)["floor"] != offered {
 		t.Fatal("wrong floor")
 	}
 	if call(t, s, info, uid+1, 1).(Object)["inst_base"].(Object)["floor"] != float64(0) {
