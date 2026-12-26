@@ -47,6 +47,27 @@ mail and any queue workers. The companion revisions in the source record support
    Keep a single World writer. Back up the entire database including
    pv_mail_grants. Never switch a lab database into the integrated service.
 
+## Optional test-world reset
+
+Install Queue's `fixture-reset-world-ID` contract only for the test world.
+Replace ID with its stable PV number in the queue name, grants and
+`server_id` rule. Permit Chat to publish and only this world to consume.
+Set `WORLD_RESET_ENABLED=1` alongside the existing integrated PV and queue
+settings. `WORLD_ID` and `WORLD_QUEUE_ID` must match. Configure Chat with
+`NATARA_FIXTURE_WORLD_ID` last. It cannot choose a different target per request.
+
+The requesting player closes the app and confirms in a private Natara DM.
+Each immediate `fixture.reset.v1` job has a five-minute lifetime. The
+worker waits for active gameplay and deletes only that PVID's local save
+and mail grant rows. It commits a receipt for the job ID in the same
+transaction. A lost acknowledgement cannot erase a new save on delivery
+retry. Expired receipts are reclaimed on subsequent requests.
+
+This operation leaves PV login, nickname, friends, platform mail and
+other worlds intact. It does not sign the player out. Reopening the game
+after completion creates a fresh save. Existing backups follow their
+usual retention rules. Keep this option off on ordinary game servers.
+
 ## Frozen NPC accounts
 
 Provision the integrated roster **once per Platform-V database**, before

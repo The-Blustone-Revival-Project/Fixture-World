@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -86,6 +87,18 @@ func (w *ErasureWorker) post(ctx context.Context, path string, body any) (*http.
 }
 func (w *ErasureWorker) once(ctx context.Context) error { return w.consume(ctx, w.erase) }
 func (w *ErasureWorker) consume(ctx context.Context, handle func(context.Context, map[string]string) error) error {
+	return w.consumeJob(ctx, func(ctx context.Context, job delivery) error { return handle(ctx, job.Payload) })
+}
+
+type delivery struct {
+	ID, Lease string
+	Payload   map[string]string
+	Scheduled int64 `json:"scheduled_ms"`
+	Expires   int64 `json:"expires_ms"`
+	Until     int64 `json:"until_ms"`
+}
+
+func (w *ErasureWorker) consumeJob(ctx context.Context, handle func(context.Context, delivery) error) error {
 	res, e := w.post(ctx, "claim", map[string]int{"lease_seconds": 300})
 	if e != nil {
 		return e
@@ -94,14 +107,11 @@ func (w *ErasureWorker) consume(ctx context.Context, handle func(context.Context
 	if res.StatusCode == 204 {
 		return nil
 	}
-	var job struct {
-		ID, Lease string
-		Payload   map[string]string
-	}
+	var job delivery
 	if res.StatusCode != 200 || json.NewDecoder(io.LimitReader(res.Body, 8192)).Decode(&job) != nil || !jobToken.MatchString(job.ID) || !jobToken.MatchString(job.Lease) {
 		return invalidJob
 	}
-	err := handle(ctx, job.Payload)
+	err := handle(ctx, job)
 	op := "ack"
 	if err != nil {
 		op = "retry"
@@ -130,10 +140,17 @@ func (w *ErasureWorker) erase(ctx context.Context, p map[string]string) error {
 		return e
 	}
 	defer tx.Rollback()
+	if e = deletePlayer(ctx, tx, id); e != nil {
+		return e
+	}
+	return tx.Commit()
+}
+
+func deletePlayer(ctx context.Context, tx *sql.Tx, id uint64) error {
 	for _, q := range []string{"DELETE FROM pv_mail_grants WHERE pvid=?", "DELETE FROM players WHERE pvid=?"} {
-		if _, e = tx.ExecContext(ctx, q, id); e != nil {
+		if _, e := tx.ExecContext(ctx, q, id); e != nil {
 			return e
 		}
 	}
-	return tx.Commit()
+	return nil
 }

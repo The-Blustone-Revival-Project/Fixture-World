@@ -56,6 +56,11 @@ func main() {
 			os.Exit(1)
 		}
 	}
+	reset := os.Getenv("WORLD_RESET_ENABLED")
+	if reset != "" && reset != "0" && (reset != "1" || pv == nil || os.Getenv("WORLD_QUEUE_ORIGIN") == "") {
+		log.Error("invalid_world_reset_configuration")
+		os.Exit(1)
+	}
 	if os.Getenv("WORLD_EXPORT_PV_ORIGIN") != "" && os.Getenv("WORLD_QUEUE_ORIGIN") == "" {
 		log.Error("world_export_requires_queue")
 		os.Exit(1)
@@ -69,6 +74,14 @@ func main() {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		go worker.Run(ctx, log)
+		if reset == "1" {
+			resets, err := worker.Resetter(os.Getenv("WORLD_ID"))
+			if err != nil {
+				log.Error("invalid_world_reset_configuration")
+				os.Exit(1)
+			}
+			go resets.Run(ctx, log)
+		}
 		if pv := os.Getenv("WORLD_EXPORT_PV_ORIGIN"); pv != "" {
 			export, err := worker.Exporter(pv, os.Getenv("WORLD_EXPORT_PV_CERT_DIR"))
 			if err != nil {
