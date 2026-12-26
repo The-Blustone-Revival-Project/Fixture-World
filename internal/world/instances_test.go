@@ -10,7 +10,7 @@ import (
 func TestFreshInstances(t *testing.T) {
 	s := server(t, ":memory:")
 	for path, expected := range map[string]Object{
-		"/lobby/GetGachaMileage":  {"point": float64(0)},
+		"/lobby/GetGachaMileage":  {"point": float64(0), "list": Object{"50": float64(0), "100": float64(0)}},
 		"/lobby/GetWeather":       {"weather": float64(0)},
 		"/lobby/GetGemGachaInfo":  {"daily_free": float64(1)},
 		"/lobby/GetItemInven":     {"item": []any{}},

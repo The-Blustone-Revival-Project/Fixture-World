@@ -85,6 +85,7 @@ type Player struct {
 	LaterChests                   [areaCount - 1][3]int
 	Mileage                       int
 	MileageHalf                   bool
+	MileageFull                   bool `json:",omitempty"`
 	RecruitCount                  int
 	Attempt                       int
 	Battle                        *Battle
@@ -150,6 +151,9 @@ func (p *Player) valid(id uint32) bool {
 		if _, err := hex.DecodeString(p.InstanceNamespace); err != nil || len(p.InstanceNamespace) != 32 {
 			return false
 		}
+	}
+	if p.Mileage < 0 || (p.MileageHalf && p.Mileage < 50) || (p.MileageFull && (p.Mileage < 100 || p.MileageHalf)) {
+		return false
 	}
 	if p.SampleClaimed && len(p.Stars) < 8 {
 		return false

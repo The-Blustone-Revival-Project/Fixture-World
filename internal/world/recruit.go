@@ -107,6 +107,19 @@ func (s *Server) recruit(p *Player, f url.Values, now int64) Reply {
 	return ok(out)
 }
 
+// The client draws buttons from GetGacha, but only sends a claim if the
+// selected point exists in this object. A missing key disables the click.
+func (p *Player) gachaMileage() Object {
+	flags := Object{"50": 0, "100": 0}
+	if p.MileageHalf {
+		flags["50"] = 1
+	}
+	if p.MileageFull {
+		flags["100"] = 1
+	}
+	return Object{"point": p.Mileage, "list": flags}
+}
+
 func (p *Player) claimMileage(f url.Values) Reply {
 	target, valid := number(f, "target_point")
 	if !valid || p.Mileage < target {
@@ -118,12 +131,17 @@ func (p *Player) claimMileage(f url.Values) Reply {
 	case target == 50 && !p.MileageHalf:
 		p.MileageHalf = true
 		ref = "GC2"
-	case target == 100 && p.MileageHalf:
-		p.MileageHalf = false
-		p.Mileage -= 100
+	case target == 100 && !p.MileageFull:
+		p.MileageFull = true
 		ref = "GC8"
 	default:
 		return reject("mileage tier unavailable")
+	}
+	// Both buttons can be active at once. A decrease clears every receipt
+	// on the client, so deduct one cycle only after both tickets are granted.
+	if p.MileageHalf && p.MileageFull {
+		p.Mileage -= 100
+		p.MileageHalf, p.MileageFull = false, false
 	}
 	return ok(Object{"point": pair(before, p.Mileage), "target_point": target, "achievement": p.goals(), "item": []Object{p.grantStack(ref, 1)}})
 }

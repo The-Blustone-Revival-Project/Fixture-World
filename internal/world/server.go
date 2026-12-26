@@ -638,11 +638,7 @@ func (p *Player) route(path string, f url.Values, who Identity, now int64) Reply
 	case "/lobby/GetGemInven", "/lobby/GetGemGachaInfo", "/gem/DailyFreeGacha", "/gem/PaidGacha", "/gem/MileageGacha", "/gem/Sell", "/gem/LevelUp", "/card_handler/EquipGem":
 		return p.jewels(path, f, now)
 	case "/lobby/GetGachaMileage":
-		list := []Object{}
-		if p.MileageHalf {
-			list = append(list, Object{"point": 50})
-		}
-		return ok(Object{"point": p.Mileage, "list": list})
+		return ok(p.gachaMileage())
 	case "/lobby/GetWeather":
 		return ok(Object{"weather": 0, "weather_id": "", "end_time": 0})
 	case "/random_box/RewardList", "/random_box/Reward":

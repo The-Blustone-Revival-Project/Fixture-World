@@ -59,14 +59,12 @@ func TestOrdinaryRecruit(t *testing.T) {
 	if len(cards) != 11 || cards[10].(Object)["rank"].(float64) < 3 || bundle["user"].(Object)["free_iap_qty"] != float64(30) {
 		t.Fatal("bundle")
 	}
-	reward("100", 2001)
+	reward("99", 2001)
 	id := strconv.Itoa(int(reward("50", 1)["item"].([]any)[0].(Object)["inst_id"].(float64)))
 	s.Store.Close()
 	s = server(t, db)
 	reward("50", 2001)
-	if len(call(t, s, "/lobby/GetGachaMileage", 34, 1).(Object)["list"].([]any)) != 1 {
-		t.Fatal("receipt")
-	}
+	checkMileage(t, s, 34, 100, 1, 0)
 	recruit(4, 1, id, 2001)
 	if recruit(1, 1, id, 1)["cost"] != float64(0) {
 		t.Fatal("coupon price")
@@ -76,6 +74,7 @@ func TestOrdinaryRecruit(t *testing.T) {
 	if guaranteed["point"].(Object)["cur"] != float64(0) {
 		t.Fatal("reset")
 	}
+	checkMileage(t, s, 34, 0, 0, 0)
 	id = strconv.Itoa(int(guaranteed["item"].([]any)[0].(Object)["inst_id"].(float64)))
 	if recruit(4, 1, id, 1)["card"].(Object)["rank"] != float64(3) {
 		t.Fatal("guaranteed rank")
@@ -88,6 +87,88 @@ func TestOrdinaryRecruit(t *testing.T) {
 	if len(call(t, s, "/lobby/GetCardInven", 34, 1).([]any)) != 17 {
 		t.Fatal("card conservation")
 	}
+}
+
+func checkMileage(t *testing.T, s *Server, uid, points, half, full int) {
+	t.Helper()
+	data := call(t, s, "/lobby/GetGachaMileage", uid, 1).(Object)
+	flags, ok := data["list"].(Object)
+	if !ok || len(flags) != 2 || data["point"] != float64(points) ||
+		flags["50"] != float64(half) || flags["100"] != float64(full) {
+		t.Fatalf("unexpected mileage state: %v", data)
+	}
+}
+
+func TestMileageClaimOrderAndRollover(t *testing.T) {
+	const uid = 444
+	db := filepath.Join(t.TempDir(), "mileage.db")
+	s := server(t, db)
+	claim := func(point int, code int) Object {
+		t.Helper()
+		return call(t, s, "/shop/RewardGachaMileage", uid, code, "target_point", strconv.Itoa(point)).(Object)
+	}
+	fund := func(points int) {
+		t.Helper()
+		r, err := s.Store.apply(t.Context(), uid, func(p *Player, _ int64) Reply {
+			p.Mileage = points
+			return ok(nil)
+		})
+		if err != nil || r.Code != 1 {
+			t.Fatal(r, err)
+		}
+	}
+	// Before a click, the client looks up the selected reference point as
+	// an exact key in the lobby response. Even unclaimed keys must exist.
+	menu := call(t, s, "/reference/GetGacha", uid, 1).(Object)["mileage"].(Object)
+	rows := menu["list"].([]any)
+	if menu["max_point"] != float64(100) || len(rows) != 2 {
+		t.Fatal("unexpected recruitment milestones")
+	}
+	fund(230)
+	checkMileage(t, s, uid, 230, 0, 0)
+	reward := func(point int, ticket string, qty, before, after int) {
+		t.Helper()
+		r := claim(point, 1)
+		item := r["item"].([]any)[0].(Object)
+		balance := r["point"].(Object)
+		if r["target_point"] != float64(point) || item["ref_id"] != ticket || item["added"] != float64(1) ||
+			item["qty"] != float64(qty) || balance["prev"] != float64(before) || balance["cur"] != float64(after) {
+			t.Fatalf("wrong mileage reward: %v", r)
+		}
+	}
+	expected := map[int]string{50: "GC2", 100: "GC8"}
+	for _, row := range rows {
+		tier := row.(Object)
+		point := int(tier["point"].(float64))
+		ticket := tier["item_list"].([]any)[0].(Object)
+		if ref, ok := expected[point]; !ok || ticket["id"] != ref || ticket["qty"] != float64(1) {
+			t.Fatal("unexpected recruitment reward", tier)
+		}
+		delete(expected, point)
+	}
+	reward(100, "GC8", 1, 230, 230)
+	s.Store.Close()
+	s = server(t, db)
+	checkMileage(t, s, uid, 230, 0, 1)
+	claim(100, 2001)
+	reward(50, "GC2", 1, 230, 130)
+	checkMileage(t, s, uid, 130, 0, 0)
+	reward(50, "GC2", 2, 130, 130)
+	claim(50, 2001)
+	checkMileage(t, s, uid, 130, 1, 0)
+	reward(100, "GC8", 2, 130, 30)
+	checkMileage(t, s, uid, 30, 0, 0)
+	claim(50, 2001)
+	claim(100, 2001)
+
+	fund(50)
+	claim(100, 2001)
+	reward(50, "GC2", 3, 50, 50)
+	checkMileage(t, s, uid, 50, 1, 0)
+	claim(50, 2001)
+	fund(100)
+	reward(100, "GC8", 3, 100, 0)
+	checkMileage(t, s, uid, 0, 0, 0)
 }
 
 func TestMandaTenPlusOne(t *testing.T) {
