@@ -11,6 +11,7 @@ services:
     security_opt: ["no-new-privileges:true"]
     environment:
       WORLD_ID: "1"
+      WORLD_BLITZ_MODE: "${WORLD_BLITZ_MODE:-weekly}"
       # Enable only after provisioning the frozen PV roster (docs/production).
       WORLD_NPC_PROFILES: "${WORLD_NPC_PROFILES:-false}"
       WORLD_PV_ORIGIN: ${WORLD_PV_ORIGIN:-https://accounts:8091}

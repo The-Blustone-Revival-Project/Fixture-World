@@ -4,7 +4,7 @@ package world
 import "testing"
 
 func TestVillageReads(t *testing.T) {
-	s := weeklyServer(t, ":memory:")
+	s := server(t, ":memory:")
 	for _, path := range []string{"/fishing/GetRecord", "/fishing/GetInven", "/world/GetIapMainIcon", "/shop/GetHotDealSummaryList"} {
 		if len(call(t, s, path, 8, 1).([]any)) != 0 {
 			t.Fatalf("unexpected starter %s", path)

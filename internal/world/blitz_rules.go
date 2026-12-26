@@ -23,12 +23,12 @@ type blitzRules struct {
 		fragments int
 	}
 
-	raw      json.RawMessage
-	phases   blitzCalendar
-	weekly   bool
-	incoming map[string][]string
-	roster   [4]Object
-	power    int
+	raw              json.RawMessage
+	phases           blitzCalendar
+	holdRegistration bool
+	incoming         map[string][]string
+	roster           [4]Object
+	power            int
 }
 
 const (

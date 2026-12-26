@@ -7,14 +7,14 @@ import (
 	"time"
 )
 
-// SetBlitzMode runs once before serving requests. A zero-value Server and
-// an unset environment variable both hold registration open.
+// SetBlitzMode runs once before serving requests. Both the zero value and
+// an unset WORLD_BLITZ_MODE follow the weekly UTC calendar.
 func (s *Server) SetBlitzMode(mode string) error {
 	switch mode {
-	case "", "registration":
-		s.blitz.weekly = false
-	case "weekly":
-		s.blitz.weekly = true
+	case "", "weekly":
+		s.blitz.holdRegistration = false
+	case "registration":
+		s.blitz.holdRegistration = true
 	default:
 		return errors.New("WORLD_BLITZ_MODE must be registration or weekly")
 	}
@@ -53,14 +53,14 @@ func (b *blitzRules) calendar(now int64) blitzCalendar {
 	start := monday(now)
 	early := start + blitzWeek - t.Next
 	late := early
-	if b.weekly {
-		t.ID = time.Unix(start, 0).UTC().Format("blitz-2006-01-02")
-	} else {
+	if b.holdRegistration {
 		t.ID = "blitz-open"
 		// Keep the original opening if it is already in the past.
 		// This also keeps older entry timestamps within the event.
 		early = min(0, early-2*blitzWeek)
 		late += 4 * blitzWeek
+	} else {
+		t.ID = time.Unix(start, 0).UTC().Format("blitz-2006-01-02")
 	}
 	t.Teaser += early
 	t.Register += early

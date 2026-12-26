@@ -19,6 +19,8 @@ services:
   fixture-world:
     <<: *runtime
     image: bluestone-fixture-world:local
+    environment:
+      WORLD_BLITZ_MODE: "${WORLD_BLITZ_MODE:-weekly}"
     build: .
     ports: ["127.0.0.1:18185:8100"]
     volumes:

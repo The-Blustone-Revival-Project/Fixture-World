@@ -15,7 +15,7 @@ import (
 func TestRangerMembership(t *testing.T) {
 	for _, home := range []int{11, 12} {
 		t.Run(strconv.Itoa(home), func(t *testing.T) {
-			s := weeklyServer(t, ":memory:")
+			s := server(t, ":memory:")
 			const uid = 95
 			cal := s.blitz.calendar(1800000000)
 			now := cal.Teaser + 1
@@ -188,7 +188,7 @@ func TestRangerMembership(t *testing.T) {
 }
 
 func TestOpenBlitzLateEligibility(t *testing.T) {
-	s := server(t, ":memory:")
+	s := registrationServer(t, ":memory:")
 	now := int64(1800000000)
 	s.Store.now = func() time.Time { return time.Unix(now, 0) }
 	const uid = 91

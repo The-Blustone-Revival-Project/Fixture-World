@@ -298,25 +298,38 @@ order, 15% bonus, score conversion, opponent strength and rewards are
 fixture choices in `internal/world/mirage_catalog.go`. Regenerate the
 local reference data after updating.
 
-## Guild Blitz registration
+## Guild Blitz schedule
 
-Fixture World keeps participation open by default. Leave
-`WORLD_BLITZ_MODE` unset or set it to `registration`. Joining a guild
-does not enroll a player. Confirming participation saves the roster
-across restarts and Mondays. Leaving the guild removes that entry.
+Fixture World follows the weekly UTC schedule by default. Both Compose
+files accept `WORLD_BLITZ_MODE=weekly` or an unset variable. The client
+uses the dates from `/gvg/GetRef` to select the current phase.
 
-The client computes its own phase and always displays a timer. Each
-`/gvg/GetRef` refresh places matching four weeks beyond the usual
-weekly cutoff. The countdown can grow on refresh. It does not promise
-a match. A client left running past its cached cutoff may need a
-restart. The automatic participation preference is saved, but there
-is no deadline to trigger it. Existing weekly defenses and scores stay
-out of view. No deployment, attacks or reward claims are available.
+| Starts (UTC) | Phase |
+| --- | --- |
+| Monday 00:00 | Preview of the new week |
+| Wednesday 00:00 | Registration |
+| Thursday 00:00 | Matching and automatic enrollment |
+| Thursday 12:00 | Defense setup |
+| Friday 12:00 | Attack |
+| Sunday 12:00 | Score calculation |
+| Sunday 13:00 | Results |
+| Sunday 23:00 | Closed until Monday |
 
-Use `WORLD_BLITZ_MODE=weekly` to exercise the full UTC schedule.
-Restart the service and relaunch test clients after switching modes.
-Weekly mode expires rosters from earlier weeks on the next player
-request and resumes automatic enrollment at the Wednesday cutoff.
+Joining a guild alone does not enroll a player. Confirm a team on
+Wednesday or enable automatic participation before registration
+closes. The next player request after Monday's rollover clears the
+prior event and keeps the automatic participation preference.
+Leaving the guild clears both.
+
+For registration testing, set `WORLD_BLITZ_MODE=registration`.
+Each calendar refresh pushes matching four weeks beyond the normal
+cutoff. Entries stay in place across Mondays. The countdown can grow.
+There is no automatic enrollment, deployment, combat or prize claim
+while registration is held. Returning to weekly mode keeps the current
+week's entries and expires older ones. After changing the setting,
+recreate the world container and relaunch test clients to refresh
+their cached dates.
+
 Each built-in guild has 11 permanent members including its captain.
 Joining brings the count to 12. Confirming a Blitz entry never changes
 that count. Once the player has ten stage clears and a qualifying entry,

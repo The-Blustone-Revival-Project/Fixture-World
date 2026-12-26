@@ -13,7 +13,7 @@ import (
 func TestBlitzField(t *testing.T) {
 	const uid = 81
 	db := filepath.Join(t.TempDir(), "blitz.db")
-	s := weeklyServer(t, db)
+	s := server(t, db)
 	open, end := s.window(1800000000)
 	set := func(sec int64) { s.Store.now = func() time.Time { return time.Unix(sec, 0) } }
 	run := func(op string, code int, fields ...string) Object {
@@ -163,7 +163,7 @@ func TestBlitzField(t *testing.T) {
 	}
 	begin(`["003"]`, 2001)
 	s.Store.Close()
-	s = weeklyServer(t, db)
+	s = server(t, db)
 	set(fight + 1)
 	finish := func(my, enemy string, code int) Object {
 		t.Helper()
@@ -224,7 +224,7 @@ func TestBlitzField(t *testing.T) {
 	inventory := func() any { return call(t, s, "/lobby/GetItemInven", uid, 1) }
 	before := inventory()
 	s.Store.Close()
-	s = weeklyServer(t, db)
+	s = server(t, db)
 	set(result + 1)
 	if run("GetResult", 1)["reward"] != nil || !reflect.DeepEqual(before, inventory()) {
 		t.Fatal("paid twice")

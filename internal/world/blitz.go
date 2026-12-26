@@ -107,7 +107,7 @@ func (s *Server) advanceBlitz(p *Player, now int64) bool {
 	}
 	// Keep the saved roster and auto preference across Mondays. Without
 	// a closing deadline there is no automatic enrollment or match.
-	if !s.blitz.weekly {
+	if s.blitz.holdRegistration {
 		s.blitz.prepareField(p, now)
 		return true
 	}
