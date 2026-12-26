@@ -34,8 +34,14 @@ func (s *Server) recruit(p *Player, f url.Values, now int64) Reply {
 			return reject("ticket unavailable")
 		}
 		offer := map[string]struct{ kind, count, rank int }{
-			"GC2": {1, 1, 0}, "GC8": {4, 1, 3}, "GC10": {2, 11, 0}, "GC11": {8, 1, 4},
+			"GC2": {1, 1, 0}, "GC7": {3, 1, 2}, "GC8": {4, 1, 3},
+			"GC10": {7, 11, 0}, "GC11": {8, 1, 4},
 		}[p.Items[slot].Ref]
+		// The 10+1 coupon button and repeat-draw popup use type 7.
+		// Keep the existing fixture type 2 limited to that same coupon.
+		if kind == 2 && p.Items[slot].Ref == "GC10" {
+			kind = 7
+		}
 		if offer.kind != kind || offer.count != count {
 			return reject("wrong recruitment ticket")
 		}
@@ -89,11 +95,7 @@ func (s *Server) recruit(p *Player, f url.Values, now int64) Reply {
 	}
 	consumed := []Object{}
 	if slot >= 0 {
-		p.Items[slot].Qty--
-		if p.Items[slot].Qty == 0 {
-			p.Items = slices.Delete(p.Items, slot, slot+1)
-		}
-		consumed = append(consumed, Object{"inst_id": ticket, "qty": 1})
+		consumed = append(consumed, p.spendRecruitmentTicket(slot))
 	}
 	before := p.Mileage
 	p.Mileage += cost / 3
@@ -105,6 +107,39 @@ func (s *Server) recruit(p *Player, f url.Values, now int64) Reply {
 		out["card"] = cards[0]
 	}
 	return ok(out)
+}
+
+func (p *Player) spendRecruitmentTicket(slot int) Object {
+	id := p.Items[slot].ID
+	p.Items[slot].Qty--
+	if p.Items[slot].Qty == 0 {
+		p.Items = slices.Delete(p.Items, slot, slot+1)
+	}
+	return Object{"inst_id": id, "qty": 1}
+}
+
+// Selection tickets name a hunter reference. Advancement tickets use the
+// same endpoint but name an owned hunter instance and include a quantity.
+func (s *Server) selectRecruit(p *Player, f url.Values, now int64) Reply {
+	ticket, valid := number(f, "inst_id")
+	if !valid || ticket == 0 || f.Has("target_id") || f.Has("qty") || p.loadoutLocked() || len(p.Cards) >= 100 {
+		return reject("selection unavailable")
+	}
+	slot := slices.IndexFunc(p.Items, func(row Item) bool { return row.ID == ticket && row.Lock == 0 && row.Qty > 0 })
+	if slot < 0 {
+		return reject("selection ticket unavailable")
+	}
+	rank := map[string]int{"GC9": 3, "GC12": 4}[p.Items[slot].Ref]
+	ref := f.Get("target_ref_id")
+	if rank == 0 || !slices.Contains(s.recruitPool(rank), ref) {
+		return reject("hunter outside selection list")
+	}
+	used := p.spendRecruitmentTicket(slot)
+	id := p.issue(ref, rank, 0, now)
+	return ok(Object{
+		"gacha":              Object{"card": []Object{p.card(id).wire()}},
+		"consumed_item_list": []Object{used},
+	})
 }
 
 // The client draws buttons from GetGacha, but only sends a claim if the

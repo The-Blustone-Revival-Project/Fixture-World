@@ -245,7 +245,7 @@ func (p *Player) collect(g gift, now int64) Object {
 	return Object{"user": u, "item": []Object{}, "card": cards, "achievement": []Object{}}
 }
 
-func (p *Player) supply(path string, f url.Values, now int64) Reply {
+func (s *Server) supply(p *Player, path string, f url.Values, now int64) Reply {
 	c := &p.Supply
 	c.visit(now)
 	if now/daySeconds < c.Day {
@@ -259,7 +259,7 @@ func (p *Player) supply(path string, f url.Values, now int64) Reply {
 	case "/supply/Refresh":
 		return ok(c.activities(now))
 	case "/supply/RefreshSpecialList":
-		return ok(Object{"special": c.specials(now), "gacha_specific": []Object{}})
+		return ok(Object{"special": c.specials(now), "gacha_specific": s.recruitPool(3)})
 	case "/supply/SpecialListReward":
 		var ids []int
 		if json.Unmarshal([]byte(f.Get("id_list")), &ids) != nil || len(ids) != 1 || ids[0] != c.ParcelID || len(c.welcomeParcel(now)) != 1 {

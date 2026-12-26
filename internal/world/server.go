@@ -460,6 +460,8 @@ func (s *Server) handle(r *http.Request) Reply {
 			return s.training.train(p, path, f, s.strength)
 		case "/gacha_period/GetInst", "/shop/GetGachaEventRef2", "/shop/GachaEvent", "/gacha_period/DrawGacha", "/skin/Gacha":
 			return s.campaign(p, path, f, now)
+		case "/lobby/V2_GetSupplyInst", "/supply/Refresh", "/supply/ActivityReward", "/supply/LoginBonusNewbieReward", "/supply/AttendReward", "/supply/AttendProgressReward", "/supply/LoginBonusReward", "/supply/RefreshSpecialList", "/supply/SpecialListReward":
+			return s.supply(p, path, f, now)
 		case "/shop/GachaSpecificList":
 			return ok(s.recruitPool(3))
 		case "/shop/GachaPremium":
@@ -487,6 +489,9 @@ func (s *Server) handle(r *http.Request) Reply {
 		case "/world/RefreshInven":
 			return p.refreshInventory(f, s.itemPrices)
 		case "/world/UseItem":
+			if f.Has("target_ref_id") {
+				return s.selectRecruit(p, f, now)
+			}
 			return s.advanceWithTicket(p, f)
 		case "/world/UseVIPTicket":
 			return p.giftVeteranTicket(f)
@@ -498,6 +503,8 @@ func (s *Server) handle(r *http.Request) Reply {
 			return p.roulette(path, f, now)
 		case "/lobby/Enter":
 			out := p.lobby(who)
+			out["gacha_specific"] = s.recruitPool(3)
+			out["gacha_specific_only_4"] = s.recruitPool(4)
 			if p.dispatchActive() {
 				out["entrust"] = p.Dispatch.view(now)
 			}
@@ -648,8 +655,6 @@ func (p *Player) route(path string, f url.Values, who Identity, now int64) Reply
 		return ok(Object{"weather": 0, "weather_id": "", "end_time": 0})
 	case "/random_box/RewardList", "/random_box/Reward":
 		return p.openBox(path, f, now)
-	case "/lobby/V2_GetSupplyInst", "/supply/Refresh", "/supply/ActivityReward", "/supply/LoginBonusNewbieReward", "/supply/AttendReward", "/supply/AttendProgressReward", "/supply/LoginBonusReward", "/supply/RefreshSpecialList", "/supply/SpecialListReward":
-		return p.supply(path, f, now)
 	case "/episode/GetLog":
 		rows := []Object{}
 		for _, id := range p.Episodes {
